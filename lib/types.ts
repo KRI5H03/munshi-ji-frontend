@@ -76,14 +76,11 @@ export type InvoiceDiscount = {
   amount: number;
 };
 
-export type Invoice = {
+/** Fields a sale bill and a purchase bill share. */
+type InvoiceBase = {
   id: string;
   businessId: string;
-  docType: "sale";
   fy: string;
-  serial: number;
-  invoiceNo: string;
-  supplierInvoiceNo: null;
   date: string;
   status: InvoiceStatus;
   cancelledAt: string | null;
@@ -127,6 +124,26 @@ export type Invoice = {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+};
+
+/** A sale bill: our own number, like "1/2026-27". */
+export type Invoice = InvoiceBase & {
+  docType: "sale";
+  serial: number;
+  invoiceNo: string;
+  supplierInvoiceNo: null;
+};
+
+/**
+ * A purchase bill: no number of ours, only the supplier's own bill number.
+ * The supplier is kept in the billedTo* fields. shippingCost is stored only:
+ * it is not part of the taxable value, the GST or grandTotal.
+ */
+export type PurchaseInvoice = InvoiceBase & {
+  docType: "purchase";
+  serial: null;
+  invoiceNo: null;
+  supplierInvoiceNo: string;
 };
 
 export type InvoiceLine = {
@@ -174,6 +191,23 @@ export type SaleRow = {
 /** GET /api/sales/:id */
 export type SaleDetail = {
   invoice: Invoice;
+  lines: InvoiceLine[];
+  taxSummary: TaxRow[];
+};
+
+/** One light row from GET /api/purchases. */
+export type PurchaseRow = {
+  id: string;
+  supplierInvoiceNo: string;
+  date: string;
+  billedToName: string;
+  grandTotal: number;
+  status: InvoiceStatus;
+};
+
+/** GET /api/purchases/:id */
+export type PurchaseDetail = {
+  invoice: PurchaseInvoice;
   lines: InvoiceLine[];
   taxSummary: TaxRow[];
 };

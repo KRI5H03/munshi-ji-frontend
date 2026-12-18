@@ -1,4 +1,4 @@
-import { FileText, Settings, Tag, Users, type LucideIcon } from "lucide-react";
+import { FileText, Settings, ShoppingCart, Tag, Users, type LucideIcon } from "lucide-react";
 
 export type NavLink = { label: string; href: string };
 
@@ -19,7 +19,7 @@ export type Section = {
 };
 
 /**
- * The whole menu. To add Purchases, Payments or Reports later, add one entry here
+ * The whole menu. To add Payments or Reports later, add one entry here
  * and create its routes; the sidebar and the phone bar follow.
  */
 export const SECTIONS: Section[] = [
@@ -29,6 +29,14 @@ export const SECTIONS: Section[] = [
     short: "Bills",
     icon: FileText,
     primaryAction: { label: "New bill", href: "/bills/new" },
+    subNav: [],
+  },
+  {
+    href: "/purchases",
+    label: "Purchases",
+    short: "Purchases",
+    icon: ShoppingCart,
+    primaryAction: { label: "New purchase", href: "/purchases/new" },
     subNav: [],
   },
   {
