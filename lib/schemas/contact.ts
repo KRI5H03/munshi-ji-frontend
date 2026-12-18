@@ -88,10 +88,10 @@ export function contactSchema(saved?: Contact) {
     });
 }
 
-export function contactDefaults(contact?: Contact): ContactFormValues {
+export function contactDefaults(contact?: Contact, startType: ContactType = "customer"): ContactFormValues {
   return {
     name: contact?.name ?? "",
-    contactType: contact?.contactType ?? "customer",
+    contactType: contact?.contactType ?? startType,
     city: contact?.city ?? "",
     address: contact?.address ?? "",
     gstin: contact?.gstin ?? "",

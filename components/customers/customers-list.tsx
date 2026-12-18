@@ -153,7 +153,19 @@ export function CustomersList() {
 
   return (
     <>
-      <PageHeader title="Customers" sub="A to Z" actions={<PrimaryAction sectionHref="/customers" />} />
+      <PageHeader
+        title="Customers"
+        sub="Customers and suppliers, A to Z"
+        actions={
+          <>
+            <GuardedLink href="/customers/new?type=supplier" className={btnOutline}>
+              <Plus className="size-5" aria-hidden />
+              Add supplier
+            </GuardedLink>
+            <PrimaryAction sectionHref="/customers" />
+          </>
+        }
+      />
       <ListSearch value={text} onChange={setText} label="Search customers" placeholder="Search name or city" />
       <p className="sr-only" role="status">
         {data ? `${data.length} shown` : ""}
