@@ -46,7 +46,7 @@ export function discountProblem(text: string): string | null {
   return parsePercent(text) === null ? "A percent from 0 to 100, like 10 or 4.762" : null;
 }
 
-const fieldCheck = (problem: (text: string) => string | null) =>
+export const fieldCheck = (problem: (text: string) => string | null) =>
   z.string().superRefine((text, ctx) => {
     const message = problem(text);
     if (message) ctx.addIssue({ code: "custom", message });
