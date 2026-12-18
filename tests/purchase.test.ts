@@ -85,3 +85,15 @@ describe("purchase form", () => {
     expect(purchaseFieldFor("billedToContactId")).toBeUndefined();
   });
 });
+
+describe("customers page filter", () => {
+  it("shows Both under Customers and under Suppliers", async () => {
+    const { matchesFilter } = await import("@/lib/schemas/contact");
+    const types = ["customer", "supplier", "both"] as const;
+    const shown = (filter: "all" | "customers" | "suppliers") =>
+      types.filter((contactType) => matchesFilter({ contactType }, filter));
+    expect(shown("all")).toEqual(["customer", "supplier", "both"]);
+    expect(shown("customers")).toEqual(["customer", "both"]);
+    expect(shown("suppliers")).toEqual(["supplier", "both"]);
+  });
+});

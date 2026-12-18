@@ -148,3 +148,12 @@ export const CONTACT_TYPES: { value: ContactType; label: string }[] = [
 export function contactTypeLabel(type: ContactType): string {
   return CONTACT_TYPES.find((t) => t.value === type)?.label ?? type;
 }
+
+export type ContactFilter = "all" | "customers" | "suppliers";
+
+/** For the filter on the Customers page. "Both" counts as a customer and as a supplier. */
+export function matchesFilter(contact: Pick<Contact, "contactType">, filter: ContactFilter): boolean {
+  if (filter === "customers") return contact.contactType !== "supplier";
+  if (filter === "suppliers") return contact.contactType !== "customer";
+  return true;
+}
