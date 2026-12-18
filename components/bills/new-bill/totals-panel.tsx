@@ -23,6 +23,9 @@ export function TotalsPanel({
   saving,
   shortcut,
   error,
+  saveLabel = "Save bill",
+  note = "Saving gives the bill its number and opens it for printing. The saved bill shows the final figures.",
+  afterTotal,
 }: {
   preview: BillPreview | null;
   interState: boolean;
@@ -32,6 +35,11 @@ export function TotalsPanel({
   saving: boolean;
   shortcut: string;
   error: React.ReactNode;
+  saveLabel?: string;
+  /** The line under the save button. */
+  note?: string;
+  /** Shown under the grand total, like a purchase's shipping cost (which is not part of it). */
+  afterTotal?: React.ReactNode;
 }) {
   return (
     <Card className="xl:sticky xl:top-6" aria-labelledby="bill-total-title">
@@ -68,6 +76,7 @@ export function TotalsPanel({
             </output>
           </div>
           <p className="mt-2 text-muted-foreground">{amountInWords(preview.grandTotal)}</p>
+          {afterTotal}
           {incompleteLines > 0 && (
             <p className="mt-3 font-medium text-amber-800">
               {incompleteLines === 1 ? "1 item has" : `${incompleteLines} items have`} no pieces or rate yet and
@@ -88,16 +97,14 @@ export function TotalsPanel({
       {error}
 
       <button type="submit" disabled={saving} className={cn(btnPrimary, "mt-6 h-14 w-full text-lg")}>
-        {saving ? "Saving" : "Save bill"}
+        {saving ? "Saving" : saveLabel}
         {!saving && (
           <kbd className="ml-2 hidden rounded sm:inline border border-primary-foreground/40 px-1.5 font-sans text-sm font-medium">
             {shortcut}
           </kbd>
         )}
       </button>
-      <p className="mt-3 text-muted-foreground">
-        Saving gives the bill its number and opens it for printing. The saved bill shows the final figures.
-      </p>
+      <p className="mt-3 text-muted-foreground">{note}</p>
     </Card>
   );
 }

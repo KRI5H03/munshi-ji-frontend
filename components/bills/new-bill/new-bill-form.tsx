@@ -4,134 +4,40 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, Trash2 } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
 import { toast } from "sonner";
+import {
+  ADD_ITEM_ID,
+  ChosenParty,
+  ContactOption,
+  ItemLines,
+  moveToNextField,
+  newLineKey,
+  useSaveShortcut,
+} from "@/components/bills/new-bill/parts";
 import { TotalsPanel } from "@/components/bills/new-bill/totals-panel";
 import { useUnsavedChanges } from "@/components/shell/navigation-guard";
-import { Card, Field, btnOutline } from "@/components/ui/kit";
+import { Card, Field } from "@/components/ui/kit";
 import { SearchSelect } from "@/components/ui/search-select";
 import { getProfile } from "@/lib/api/business";
 import { errorMessage, isApiError } from "@/lib/api/client";
 import { canBeBilled, listContacts } from "@/lib/api/contacts";
 import { applyFieldErrors } from "@/lib/api/form-errors";
-import { listItems } from "@/lib/api/items";
 import { createSale } from "@/lib/api/sales";
-import { previewBill, type PreviewLine } from "@/lib/bill/calc";
-import { parsePercent, parseQty, parseRupees } from "@/lib/bill/parse";
-import { formatBp, formatPaise, formatRupees, todayIso } from "@/lib/money";
+import { livePreview } from "@/lib/bill/live-preview";
+import { formatRupees, todayIso } from "@/lib/money";
 import { keys } from "@/lib/query";
 import {
   MAX_LINES,
   billFieldFor,
   billSchema,
   discountProblem,
-  qtyProblem,
-  rateProblem,
   stockProblems,
   toCreateSaleBody,
   type BillFormValues,
 } from "@/lib/schemas/sale";
-import { stateName } from "@/lib/states";
-import { stockLevel } from "@/lib/stock";
-import type { Business, Contact, Item } from "@/lib/types";
-import { cn } from "@/lib/utils";
-
-const ADD_ITEM_ID = "add-item-search";
-const LINE_COLS = "@2xl:grid-cols-[1.5rem_minmax(0,1fr)_6.5rem_8rem_8rem_3rem]";
-
-function ContactOption({ contact }: { contact: Contact }) {
-  return (
-    <span className="block">
-      <span className="block text-lg font-bold">{contact.name}</span>
-      <span className="num block text-muted-foreground">
-        {contact.city}, {contact.gstin ? `GSTIN ${contact.gstin}` : "no GSTIN"}
-      </span>
-    </span>
-  );
-}
-
-function ItemOption({ item }: { item: Item }) {
-  const level = stockLevel(item.stockQty);
-  const out = level === "out";
-  const low = level === "low";
-  return (
-    <span className="flex items-start justify-between gap-4">
-      <span className="min-w-0">
-        <span className="block text-lg font-bold">{item.description}</span>
-        <span className="num block text-muted-foreground">
-          {item.designNo}, HSN {item.hsnCode}
-        </span>
-      </span>
-      <span
-        className={cn(
-          "num shrink-0 text-right whitespace-nowrap",
-          out ? "font-semibold text-destructive" : low ? "font-semibold text-amber-800" : "text-muted-foreground",
-        )}
-      >
-        {out ? "Out of stock" : `${item.stockQty} ${item.unit.toLowerCase()} in stock`}
-      </span>
-    </span>
-  );
-}
-
-/** The chosen party, with a button to choose again. */
-function ChosenParty({
-  contact,
-  firm,
-  onChange,
-  changeLabel,
-  showTaxNote,
-}: {
-  contact: Contact;
-  firm: Business | undefined;
-  onChange: () => void;
-  changeLabel: string;
-  showTaxNote?: boolean;
-}) {
-  const sameState = firm ? contact.stateCode === firm.stateCode : undefined;
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3">
-      <div className="min-w-0">
-        <p className="text-lg font-bold">{contact.name}</p>
-        <p className="num text-muted-foreground">
-          {contact.city}, {stateName(contact.stateCode)}, {contact.gstin ? `GSTIN ${contact.gstin}` : "no GSTIN"}
-        </p>
-        {showTaxNote && sameState !== undefined && (
-          <p className="mt-1 font-medium">
-            {sameState
-              ? `Same state as your firm, so CGST and SGST.`
-              : `Other state (${stateName(contact.stateCode)}), so IGST.`}
-          </p>
-        )}
-      </div>
-      <button type="button" onClick={onChange} className={cn(btnOutline, "h-11")}>
-        {changeLabel}
-      </button>
-    </div>
-  );
-}
-
-function newLineKey() {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random()}`;
-}
-
-/** Enter moves to the next field instead of submitting, like Busy and Tally. */
-function moveToNextField(event: React.KeyboardEvent<HTMLFormElement>) {
-  if (event.key !== "Enter" || event.defaultPrevented || event.nativeEvent.isComposing) return;
-  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-  const target = event.target;
-  if (!(target instanceof HTMLInputElement) || ["checkbox", "radio", "submit", "button"].includes(target.type)) return;
-  event.preventDefault();
-  const fields = [
-    ...event.currentTarget.querySelectorAll<HTMLElement>(
-      "input:not([type=hidden]):not([disabled]):not([readonly]), select:not([disabled]), button[type=submit]",
-    ),
-  ].filter((el) => el.checkVisibility());
-  fields[fields.indexOf(target) + 1]?.focus();
-}
+import type { Contact, Item } from "@/lib/types";
 
 export function NewBillForm({ firmId, onFinished }: { firmId: string; onFinished: () => void }) {
   const router = useRouter();
@@ -185,16 +91,7 @@ export function NewBillForm({ firmId, onFinished }: { firmId: string; onFinished
   }, [shippingError]);
 
   // Ctrl+S (Cmd+S on a Mac) saves the bill.
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "s") {
-        event.preventDefault();
-        formRef.current?.requestSubmit();
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  useSaveShortcut(formRef);
 
   const save = useMutation({
     mutationFn: createSale,
@@ -224,33 +121,8 @@ export function NewBillForm({ firmId, onFinished }: { firmId: string; onFinished
   });
 
   // ---- Live preview, integer maths only ----
-  const complete: { index: number; line: PreviewLine }[] = [];
-  values.lines.forEach((l, index) => {
-    const qty = parseQty(l.qty);
-    const rate = parseRupees(l.rate);
-    if (qty && qty >= 1 && rate !== null && !qtyProblem(l.qty) && !rateProblem(l.rate)) {
-      complete.push({ index, line: { qty, rate, hsnCode: l.item.hsnCode } });
-    }
-  });
-  const percents: number[] = [];
-  for (const d of values.discounts) {
-    if (!d.trim()) break;
-    const milli = parsePercent(d);
-    if (milli === null) break;
-    percents.push(milli);
-  }
   const interState = Boolean(values.billedTo && profile.data && values.billedTo.stateCode !== profile.data.stateCode);
-  const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(values.date);
-  const preview =
-    complete.length > 0 && dateOk
-      ? previewBill(
-          complete.map((c) => c.line),
-          percents,
-          values.date,
-          interState,
-        )
-      : null;
-  const lineRate = new Map(complete.map((c, i) => [c.index, preview?.lineRates[i]]));
+  const { preview, completeLines, lineRate, dateHasNoRule } = livePreview(values, interState);
   const liveStock = new Map(stockProblems(values.lines).map((p) => [p.index, p.message]));
 
   function chooseCustomer(contact: Contact) {
@@ -320,114 +192,23 @@ export function NewBillForm({ firmId, onFinished }: { firmId: string; onFinished
           <Field label="Bill date" type="date" error={errors.date?.message} {...register("date")} />
         </Card>
 
-        <Card className="@container p-0 sm:p-0">
-          <h2 className="sr-only">Items</h2>
-          {lines.fields.length > 0 && (
-            <div
-              aria-hidden
-              className={cn(
-                "hidden gap-3 border-b border-border bg-muted/60 px-6 py-3 font-semibold text-muted-foreground @2xl:grid",
-                LINE_COLS,
-              )}
-            >
-              <span>#</span>
-              <span>Item</span>
-              <span className="text-right">Pieces</span>
-              <span className="text-right">Rate (₹)</span>
-              <span className="text-right">Amount (₹)</span>
-              <span />
-            </div>
-          )}
-
-          <ol>
-            {lines.fields.map((field, index) => {
-              const line = values.lines[index] ?? field;
-              const qty = parseQty(line.qty);
-              const rate = parseRupees(line.rate);
-              const amount = qty !== null && rate !== null ? qty * rate : null;
-              const qtyError = errors.lines?.[index]?.qty?.message ?? liveStock.get(index);
-              const rateError = errors.lines?.[index]?.rate?.message;
-              const gst = lineRate.get(index);
-              return (
-                <li
-                  key={field.id}
-                  className={cn(
-                    "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_3rem] items-start gap-3 border-b border-border px-4 py-4 @2xl:px-6",
-                    LINE_COLS,
-                  )}
-                >
-                  <span className="num hidden pt-3 text-muted-foreground @2xl:block">{index + 1}</span>
-                  <div className="col-span-3 min-w-0 @2xl:col-span-1 @2xl:pt-1">
-                    <p className="text-lg font-bold">{field.item.description}</p>
-                    <p className="num text-muted-foreground">
-                      {field.item.designNo}, HSN {field.item.hsnCode}, {field.item.stockQty} in stock
-                    </p>
-                  </div>
-                  <Field
-                    label="Pieces"
-                    aria-label={`Pieces, line ${index + 1}`}
-                    className="[&>label]:text-muted-foreground @2xl:[&>label]:sr-only"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    inputClassName="num text-right"
-                    error={qtyError}
-                    {...register(`lines.${index}.qty`)}
-                  />
-                  <Field
-                    label="Rate (₹)"
-                    aria-label={`Rate in rupees, line ${index + 1}`}
-                    className="[&>label]:text-muted-foreground @2xl:[&>label]:sr-only"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    placeholder="0.00"
-                    inputClassName="num text-right"
-                    error={rateError}
-                    {...register(`lines.${index}.rate`)}
-                  />
-                  <div className="order-last col-span-3 text-right @2xl:order-none @2xl:col-span-1 @2xl:pt-2.5">
-                    <p className="num text-lg font-bold">
-                      <span className="font-normal text-muted-foreground @2xl:hidden">Amount </span>
-                      {amount === null ? "—" : formatPaise(amount)}
-                    </p>
-                    {gst !== undefined && <p className="num text-muted-foreground">GST {formatBp(gst)}</p>}
-                  </div>
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    onClick={() => lines.remove(index)}
-                    aria-label={`Remove ${field.item.description} from the bill`}
-                    className="flex size-12 items-center justify-center self-end rounded-lg text-destructive hover:bg-destructive/5 @2xl:self-start"
-                  >
-                    <Trash2 className="size-5" aria-hidden />
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-
-          <div className="p-4 @2xl:px-6">
-            {lines.fields.length < MAX_LINES ? (
-              <SearchSelect<Item>
-                label={lines.fields.length ? "Add another item" : "Add item"}
-                placeholder="Search item by name or design no."
-                enabled
-                queryKey={(s) => keys.itemsSearch(firmId, s)}
-                fetch={listItems}
-                getKey={(i) => i.id}
-                getText={(i) => `${i.description}, ${i.designNo}, ${i.stockQty} in stock`}
-                isDisabled={(i) => i.stockQty <= 0}
-                renderOption={(i) => <ItemOption item={i} />}
-                onSelect={addItem}
-                emptyText={(s) => (s ? `No item matches “${s}”` : "No items yet. Add one under Items.")}
-                error={errors.lines?.message ?? errors.lines?.root?.message}
-                inputClassName="border-dashed"
-                id={ADD_ITEM_ID}
-              />
-            ) : (
-              <p className="text-muted-foreground">A bill can have at most {MAX_LINES} items.</p>
-            )}
-          </div>
-        </Card>
+        <ItemLines
+          firmId={firmId}
+          fields={lines.fields}
+          lines={values.lines}
+          maxLines={MAX_LINES}
+          registerLine={(index, field) => register(`lines.${index}.${field}`)}
+          lineErrors={(index) => ({
+            qty: errors.lines?.[index]?.qty?.message ?? liveStock.get(index),
+            rate: errors.lines?.[index]?.rate?.message,
+          })}
+          lineGst={(index) => lineRate.get(index)}
+          onRemove={(index) => lines.remove(index)}
+          onAdd={addItem}
+          addError={errors.lines?.message ?? errors.lines?.root?.message}
+          canPickOutOfStock={false}
+          removeLabel={(item) => `Remove ${item.description} from the bill`}
+        />
 
         <Card>
           <h2 className="text-xl font-bold">Discount</h2>
@@ -507,8 +288,8 @@ export function NewBillForm({ firmId, onFinished }: { firmId: string; onFinished
         preview={preview}
         interState={interState}
         hasLines={lines.fields.length > 0}
-        dateHasNoRule={complete.length > 0 && dateOk && preview === null}
-        incompleteLines={lines.fields.length - complete.length}
+        dateHasNoRule={dateHasNoRule}
+        incompleteLines={lines.fields.length - completeLines}
         saving={save.isPending || saved}
         shortcut={isMac ? "⌘S" : "Ctrl+S"}
         error={
