@@ -5,6 +5,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
+import { CancelledLabel } from "@/components/ui/cancelled-label";
 import { Card, PageHeader, btnOutline, btnPrimary } from "@/components/ui/kit";
 import { ListError, ListMessage, ListPlaceholder, ListSearch } from "@/components/ui/list-states";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -68,14 +69,6 @@ function Amount({ sale, className }: { sale: SaleRow; className?: string }) {
   return (
     <span className={cn("num font-bold whitespace-nowrap", cancelled && "text-muted-foreground line-through", className)}>
       {formatRupees(sale.grandTotal)}
-    </span>
-  );
-}
-
-function CancelledLabel() {
-  return (
-    <span className="inline-flex items-center rounded-md border border-destructive/30 bg-destructive/5 px-2 text-sm font-semibold text-destructive">
-      CANCELLED
     </span>
   );
 }
