@@ -44,7 +44,7 @@ export const keys = {
   contact: (businessId: string, id: string) => ["firm", businessId, "contacts", "one", id] as const,
   /** The party page; invalidate the firm's "accounts" after any bill or payment. */
   accounts: (businessId: string) => ["firm", businessId, "accounts"] as const,
-  account: (businessId: string, id: string, order: "newest" | "oldest") =>
-    ["firm", businessId, "accounts", id, { order }] as const,
+  account: (businessId: string, id: string, q: { tab?: string | undefined; side?: string | undefined; sort: string; page: number; all?: boolean }) =>
+    ["firm", businessId, "accounts", id, q] as const,
   profile: (businessId: string) => ["firm", businessId, "profile"] as const,
 };

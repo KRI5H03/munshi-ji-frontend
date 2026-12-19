@@ -298,24 +298,37 @@ export type StatementRow = {
   paymentId: string | null;
 };
 
-/** One side of a party: as a customer (sale bills, receipts) or as a supplier (purchases, payments). */
+/** The summary card of one side: as a customer ("Owes you") or as a supplier ("You owe"). */
 export type AccountSide = {
   owed: number;
   surplus: number;
   oldestUnpaidDate: string | null;
   overdue: boolean;
   lastPayment: { date: string; amount: number; receiptNo: string | null } | null;
-  bills: AccountBill[];
-  payments: AccountPayment[];
-  statement: StatementRow[];
+  billCount: number;
+  /** Oldest first, due > 0: what Receive payment clears. */
+  unpaidBills: AccountBill[];
 };
 
-/** GET /api/contacts/:id/account */
+export type AccountTab = "sales" | "purchases" | "statement";
+export type AccountSideName = "customer" | "supplier";
+
+/** GET /api/contacts/:id/account: summary cards plus one page of one tab. */
 export type Account = {
   contact: Contact;
   today: string;
   asCustomer: AccountSide | null;
   asSupplier: AccountSide | null;
+  /** The tab sent (a tab the party does not have falls back to its first one). */
+  tab: AccountTab;
+  /** Which ledger the Statement shows. */
+  side: AccountSideName;
+  order: "newest" | "oldest";
+  list: { rows: AccountBill[] | StatementRow[]; page: number; pageSize: number; total: number };
+  /** Statement: the payments whose lines are on this page. */
+  payments: AccountPayment[];
+  /** Statement: over every line, not one page. */
+  totals: { debit: number; credit: number; closing: number } | null;
 };
 
 export type Dues = {

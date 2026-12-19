@@ -57,9 +57,15 @@ All screens are built for real: login and firm picker, app shell, bills list, ne
 - `/purchases/[id]` shows raw-material lines marked "Raw material", qty to 3 decimals. A missing GSTIN shows "—" everywhere.
 - Cancel purchase is owner-only, with the same reason dialog as bills (`CancelReasonForm`). The dialog mentions stock only when the bill has item lines; a refusal such as `409 INSUFFICIENT_STOCK` ("Cannot cancel: only 40 of BC-101 left, but this bill added 100.") is shown inside the dialog. Cancelling a bill shows its refusals there too now.
 
+### Lists (Bills, Purchases, Customers, Items, party page tabs)
+
+- Paged on the server, 50 a page. Search, filters and sort run over every row, not only the page shown. Under each list: "Showing 51–100 of 5,653" and ‹ Prev 1 2 3 … 12 Next › (`components/ui/pager.tsx`).
+- The list's place is in the URL: `?page=2&q=ram&sort=oldest` (and `type=` on Customers, `tab=`/`side=` on the party page). Typing in search updates the URL after 300 ms and goes back to page 1; Back from a bill returns to the same page, search and tab (`hooks/use-list-url.ts`).
+- Bills and Purchases have Newest first / Oldest first. Bills today / Sales today come from `GET /sales/day`, over every bill of the day.
+
 ### Customers
 
-- List at `/customers`, Add at `/customers/new`, the party page at `/customers/[id]`, Edit at `/customers/[id]/edit`. "Add supplier" opens `/customers/new?type=supplier` with Supplier picked. All / Customers / Suppliers filters the list ("Both" shows in each); the API has no type filter, so it filters the 50 parties fetched. Delete sits at the bottom of Edit, behind "Delete NAME?". It is a soft delete; old bills keep the party's details.
+- List at `/customers`, Add at `/customers/new`, the party page at `/customers/[id]`, Edit at `/customers/[id]/edit`. "Add supplier" opens `/customers/new?type=supplier` with Supplier picked. All / Customers / Suppliers filters the list on the server ("Both" shows in each). Delete sits at the bottom of Edit, behind "Delete NAME?". It is a soft delete; old bills keep the party's details.
 - A valid GSTIN sets the state (the State box locks and says so); without a GSTIN the state must be chosen.
 - The API cannot empty a field once it has a value, so emptying one says "PAN cannot be emptied once saved" instead of being silently ignored.
 - The Aadhaar number is never shown back (the API only returns it in stored form). Edit says one is saved and lets you type a new one.
@@ -68,10 +74,11 @@ All screens are built for real: login and firm picker, app shell, bills list, ne
 
 ### Party page and payments
 
-- `/customers/[id]`: one row at the top with ← Back on the left and Edit at the right end; below it the name, then under it what they owe (or the advance), last payment (date + amount) and oldest unpaid date. A "both" party gets two separate sections, As customer and As supplier.
-- Bills tab (default): their sale bills (customers) or purchases (suppliers) with date, bill no. (opens the bill), amount and Paid / Part-paid (₹X due) / Unpaid / Cancelled (greyed, struck through). Newest first / Oldest first.
-- Statement tab: date, particulars, debit, credit, running balance with Dr/Cr, totals, Print (prints that statement alone). A cancelled bill or payment shows its original line and its cancel line, like Busy.
-- Everything comes from `GET /contacts/:id/account`; the server works out FIFO, owed and status each time, and nothing is stored.
+- `/customers/[id]`: one row at the top with ← Back on the left and Edit at the right end; below it the name, city and GSTIN; then the summary cards side by side, only those that apply: "Owes you" (customer side: owed or advance, last payment, oldest unpaid, Receive payment) and "You owe" (supplier side: owed, last payment, oldest unpaid).
+- Below, one tab bar: Sales bills | Purchases | Statement (only the tabs that apply). Tab, page, Newest/Oldest and the statement side live in the URL (`?tab=purchases&page=2&sort=oldest`), so Back returns to the same place.
+- Sales bills / Purchases: date, bill no. (opens the bill), amount and Paid / Part-paid (₹X due) / Unpaid / Cancelled (greyed, struck through). Mark as paid on each unpaid purchase. Newest first / Oldest first, paged.
+- Statement: date, particulars, debit, credit, running balance with Dr/Cr, totals over every line (not the page), paged, Newest/Oldest. A "both" party keeps two ledgers, never combined: As customer / As supplier switches between them. Print loads the whole statement, oldest first, and prints it alone. A cancelled bill or payment shows its original line and its cancel line, like Busy.
+- Everything comes from `GET /contacts/:id/account`; the server works out FIFO, owed and status over every bill each time, sends one page of the open tab, and nothing is stored.
 - Receive payment (customers): amount, kasar (optional), date (today, no future), mode, note. The box under the fields shows which bills it clears, oldest first (`lib/payments.ts`), and any advance.
 - Mark as paid (suppliers): on each unpaid purchase on the party page and on `/purchases/[id]`, with date (not before the bill date, not in the future) and mode, for the whole bill. New purchase has Paid / Not paid; Paid asks for the mode and pays on the bill date.
 - Cancel payment is owner-only, with a reason: from the payment's statement line, or on the purchase page. A paid purchase hides Cancel purchase and says to cancel the payment first.
