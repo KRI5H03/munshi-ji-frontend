@@ -9,12 +9,12 @@ import { Card, PageHeader, btnOutline, btnPrimary } from "@/components/ui/kit";
 import { ListError, ListMessage, ListPlaceholder, ListSearch } from "@/components/ui/list-states";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useFirmId } from "@/hooks/use-firm-id";
-import { CONTACTS_LIMIT, listContacts } from "@/lib/api/contacts";
-import { formatPhone } from "@/lib/money";
+import { CONTACTS_LIMIT } from "@/lib/api/contacts";
+import { listContactsWithDues } from "@/lib/api/payments";
+import { formatRupees } from "@/lib/money";
 import { keys } from "@/lib/query";
 import { contactTypeLabel, matchesFilter, type ContactFilter as Filter } from "@/lib/schemas/contact";
-import { stateName } from "@/lib/states";
-import type { Contact } from "@/lib/types";
+import type { Contact, ContactWithDues } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** Only suppliers and "both" get a label; a plain customer is the usual case. */
@@ -55,19 +55,50 @@ function FilterTabs({ value, onChange }: { value: Filter; onChange: (value: Filt
   );
 }
 
-function ContactsTable({ contacts }: { contacts: Contact[] }) {
+/**
+ * What the party owes, or we owe them. Customers: red when the oldest unpaid bill is over 60 days old.
+ * A "both" party shows both lines.
+ */
+function Owed({ contact }: { contact: ContactWithDues }) {
+  const d = contact.dues;
+  const asCustomer = contact.contactType !== "supplier";
+  const asSupplier = contact.contactType !== "customer";
+  const lines: React.ReactNode[] = [];
+  if (asCustomer) {
+    if (d.owed > 0) {
+      lines.push(
+        <span key="c" className={cn("block font-bold", d.overdue && "text-destructive")}>
+          {formatRupees(d.owed)}
+          {d.overdue && <span className="sr-only"> (over 60 days)</span>}
+        </span>,
+      );
+    } else if (d.surplus > 0) {
+      lines.push(
+        <span key="c" className="block text-muted-foreground">
+          Advance {formatRupees(d.surplus)}
+        </span>,
+      );
+    }
+  }
+  if (asSupplier && d.supplierOwed > 0) {
+    lines.push(
+      <span key="s" className="block">
+        We owe {formatRupees(d.supplierOwed)}
+      </span>,
+    );
+  }
+  return lines.length ? <>{lines}</> : <span className="text-muted-foreground">—</span>;
+}
+
+function ContactsTable({ contacts }: { contacts: ContactWithDues[] }) {
   return (
     <Card className="hidden overflow-hidden p-0 sm:block sm:p-0">
       <table className="w-full text-left">
         <thead className="border-b border-border bg-muted/60 text-muted-foreground">
           <tr>
             <th className="px-6 py-3 font-semibold">Name</th>
-            <th className="px-4 py-3 font-semibold">Place</th>
-            <th className="px-4 py-3 font-semibold">GSTIN</th>
-            <th className="hidden px-4 py-3 font-semibold lg:table-cell">Phone</th>
-            <th className="px-6 py-3">
-              <span className="sr-only">Edit</span>
-            </th>
+            <th className="px-4 py-3 font-semibold">City</th>
+            <th className="px-6 py-3 text-right font-semibold">Owed</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -75,24 +106,15 @@ function ContactsTable({ contacts }: { contacts: Contact[] }) {
             <tr key={c.id}>
               <td className="px-6 py-3">
                 <span className="flex flex-wrap items-center gap-2 text-lg font-bold">
-                  {c.name}
+                  <GuardedLink href={`/customers/${c.id}`} className="underline-offset-4 hover:underline">
+                    {c.name}
+                  </GuardedLink>
                   <TypeLabel contact={c} />
                 </span>
               </td>
-              <td className="px-4 py-3">
-                {c.city}
-                <span className="block text-muted-foreground">{stateName(c.stateCode)}</span>
-              </td>
-              <td className="num px-4 py-3 whitespace-nowrap">
-                {c.gstin?.trim() || <span className="text-muted-foreground">—</span>}
-              </td>
-              <td className="num hidden px-4 py-3 whitespace-nowrap lg:table-cell">
-                {c.phone ? formatPhone(c.phone) : <span className="text-muted-foreground">None</span>}
-              </td>
-              <td className="px-6 py-3 text-right">
-                <GuardedLink href={`/customers/${c.id}`} className={btnOutline} aria-label={`Edit ${c.name}`}>
-                  Edit
-                </GuardedLink>
+              <td className="px-4 py-3">{c.city}</td>
+              <td className="num px-6 py-3 text-right whitespace-nowrap">
+                <Owed contact={c} />
               </td>
             </tr>
           ))}
@@ -102,26 +124,24 @@ function ContactsTable({ contacts }: { contacts: Contact[] }) {
   );
 }
 
-function ContactCards({ contacts }: { contacts: Contact[] }) {
+function ContactCards({ contacts }: { contacts: ContactWithDues[] }) {
   return (
     <ul className="grid gap-3 sm:hidden">
       {contacts.map((c) => (
         <li key={c.id}>
           <GuardedLink
             href={`/customers/${c.id}`}
-            aria-label={`Edit ${c.name}`}
-            className="block rounded-xl border border-border bg-card p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <span className="flex flex-wrap items-center gap-2 text-lg font-bold">
-              {c.name}
-              <TypeLabel contact={c} />
+            <span>
+              <span className="flex flex-wrap items-center gap-2 text-lg font-bold">
+                {c.name}
+                <TypeLabel contact={c} />
+              </span>
+              <span className="mt-1 block">{c.city}</span>
             </span>
-            <span className="mt-1 block">
-              {c.city}, {stateName(c.stateCode)}
-            </span>
-            <span className="num block text-muted-foreground">
-              {c.gstin ? `GSTIN ${c.gstin}` : "No GSTIN"}
-              {c.phone && `, ${formatPhone(c.phone)}`}
+            <span className="num text-right">
+              <Owed contact={c} />
             </span>
           </GuardedLink>
         </li>
@@ -136,8 +156,8 @@ export function CustomersList() {
   const [filter, setFilter] = useState<Filter>("all");
   const search = useDebouncedValue(text.trim(), 300);
   const { data: all, error, isError, isPending, isPlaceholderData, refetch } = useQuery({
-    queryKey: keys.contactsSearch(firmId ?? "", search),
-    queryFn: ({ signal }) => listContacts(search, signal),
+    queryKey: [...keys.contactsSearch(firmId ?? "", search), "dues"],
+    queryFn: ({ signal }) => listContactsWithDues(search, signal),
     enabled: Boolean(firmId),
     placeholderData: keepPreviousData,
   });
@@ -149,7 +169,7 @@ export function CustomersList() {
   if (isError && !data) {
     body = <ListError what="Customers" error={error} onRetry={() => refetch()} />;
   } else if (isPending || !data) {
-    body = <ListPlaceholder label="Loading customers" columns={["flex-1", "w-28", "w-40", "w-28", "h-12 w-20"]} />;
+    body = <ListPlaceholder label="Loading customers" columns={["flex-1", "w-28", "w-32"]} />;
   } else if (data.length === 0 && search) {
     body = (
       <ListMessage title={`No ${kind} matches “${search}”`}>
@@ -206,7 +226,7 @@ export function CustomersList() {
     <>
       <PageHeader
         title="Customers"
-        sub="Customers and suppliers, A to Z"
+        sub="Customers and suppliers, A to Z. Red: unpaid for over 60 days."
         actions={
           <>
             <GuardedLink href="/customers/new?type=supplier" className={btnOutline}>

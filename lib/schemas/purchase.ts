@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { todayIso } from "@/lib/money";
 import type { CreatePurchaseBody, PurchaseLineBody } from "@/lib/api/purchases";
 import { parsePercent, parseQty, parseQtyMilli, parseRupees } from "@/lib/bill/parse";
 import { MAX_LINES, discountProblem, fieldCheck, qtyProblem, rateProblem } from "@/lib/schemas/sale";
-import type { Contact, Item } from "@/lib/types";
+import type { Contact, Item, PaymentMode } from "@/lib/types";
 
 // The New purchase form, checked with the same limits as POST /api/purchases in docs/API.md.
 // Discounts follow New bill; a purchase adds stock, so there is no stock check.
@@ -116,6 +117,9 @@ export type PurchaseFormValues = {
   transport: string;
   vehicleNo: string;
   station: string;
+  /** "Paid" = paid in full on the bill date, by payMode. */
+  paid: "no" | "yes";
+  payMode: PaymentMode | "";
 };
 
 export function shippingCostProblem(text: string): string | null {
@@ -152,6 +156,8 @@ export const purchaseSchema = z
     transport: z.string().trim().max(100, "At most 100 characters"),
     vehicleNo: z.string().trim().max(20, "At most 20 characters"),
     station: z.string().trim().max(100, "At most 100 characters"),
+    paid: z.enum(["no", "yes"]),
+    payMode: z.enum(["", "cash", "upi", "bank", "cheque"]),
   })
   .superRefine((bill, ctx) => {
     const locked = gstLocked(bill.supplier);
@@ -160,6 +166,12 @@ export const purchaseSchema = z
         ctx.addIssue({ code: "custom", path: ["lines", index, field], message });
       }
     });
+    if (bill.paid === "yes" && !bill.payMode) {
+      ctx.addIssue({ code: "custom", path: ["payMode"], message: "Choose how it was paid" });
+    }
+    if (bill.paid === "yes" && bill.date > todayIso()) {
+      ctx.addIssue({ code: "custom", path: ["date"], message: "A paid bill cannot be dated in the future" });
+    }
     if (!bill.discounts[0].trim() && bill.discounts[1].trim()) {
       ctx.addIssue({ code: "custom", path: ["discounts", 0], message: "Fill discount 1 first" });
     }
@@ -202,6 +214,7 @@ export function toCreatePurchaseBody(values: PurchaseFormValues): CreatePurchase
     transport: text(values.transport),
     vehicleNo: text(values.vehicleNo)?.toUpperCase(),
     station: text(values.station),
+    ...(values.paid === "yes" && values.payMode ? { paid: { mode: values.payMode } } : {}),
   };
 }
 

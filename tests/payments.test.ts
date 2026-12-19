@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { previewReceipt } from "@/lib/payments";
+import type { AccountBill } from "@/lib/types";
+
+const bill = (id: string, date: string, total: number, paid = 0, cancelled = false): AccountBill => ({
+  id,
+  date,
+  billNo: id,
+  total,
+  paid,
+  due: cancelled ? 0 : total - paid,
+  state: cancelled ? "cancelled" : paid === total ? "paid" : paid > 0 ? "part_paid" : "unpaid",
+  paymentId: null,
+});
+
+// Oldest first: ₹10,000 paid (1 Apr), ₹5,000 with ₹1,000 paid (10 Apr), ₹2,000 (20 Apr).
+const bills = [bill("a", "2026-04-01", 10_00_000, 10_00_000), bill("b", "2026-04-10", 5_00_000, 1_00_000), bill("c", "2026-04-20", 2_00_000)];
+
+describe("previewReceipt", () => {
+  it("₹5,000 clears the ₹4,000 left on b, then ₹1,000 of c", () => {
+    const p = previewReceipt(bills, 5_00_000, 0);
+    expect(p.lines).toEqual([
+      { id: "b", billNo: "b", date: "2026-04-10", due: 4_00_000, paidNow: 4_00_000, clears: true },
+      { id: "c", billNo: "c", date: "2026-04-20", due: 2_00_000, paidNow: 1_00_000, clears: false },
+    ]);
+    expect(p.toSurplus).toBe(0);
+  });
+
+  it("kasar counts: ₹3,900 + ₹100 kasar clears b exactly", () => {
+    const p = previewReceipt(bills, 3_90_000, 10_000);
+    expect(p.lines).toEqual([{ id: "b", billNo: "b", date: "2026-04-10", due: 4_00_000, paidNow: 4_00_000, clears: true }]);
+  });
+
+  it("more than owed: the rest is surplus", () => {
+    expect(previewReceipt(bills, 7_00_000, 0).toSurplus).toBe(1_00_000);
+  });
+
+  it("skips cancelled bills", () => {
+    const p = previewReceipt([bill("x", "2026-03-01", 9_000, 0, true), ...bills], 100, 0);
+    expect(p.lines.map((l) => l.id)).toEqual(["b"]);
+  });
+
+  it("nothing owed: all surplus", () => {
+    expect(previewReceipt([], 500, 0)).toEqual({ lines: [], toSurplus: 500 });
+  });
+});

@@ -7,6 +7,9 @@ import { useQuery } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 import { CancelPurchaseButton } from "@/components/purchases/cancel-purchase";
 import { SHIPPING_NOTE } from "@/components/purchases/new-purchase";
+import { CancelPaymentButton } from "@/components/payments/cancel-payment";
+import { MarkPaidButton } from "@/components/payments/mark-paid";
+import { modeLabel } from "@/lib/api/payments";
 import { Card, btnOutline } from "@/components/ui/kit";
 import { ListError } from "@/components/ui/list-states";
 import { useFirmId } from "@/hooks/use-firm-id";
@@ -241,8 +244,9 @@ function PurchaseViewLoaded({ firmId, id }: { firmId: string; id: string }) {
   }
   if (!purchase.data) return <PurchaseViewPlaceholder />;
 
-  const { invoice } = purchase.data;
+  const { invoice, payment } = purchase.data;
   const cancelled = invoice.status === "cancelled";
+  const paid = payment?.status === "active";
 
   return (
     <>
@@ -255,12 +259,39 @@ function PurchaseViewLoaded({ firmId, id }: { firmId: string; id: string }) {
             {invoice.billedToName}, {formatDate(invoice.date)}, <span className="num">{formatRupees(invoice.grandTotal)}</span>
           </p>
         </div>
-        {isOwner && !cancelled && (
+        {isOwner && !cancelled && !paid && (
           <div className="flex flex-wrap items-center gap-3">
             <CancelPurchaseButton firmId={firmId} invoice={invoice} movesStock={hasItemLines(purchase.data)} />
           </div>
         )}
       </div>
+
+      {!cancelled && invoice.grandTotal > 0 && (
+        <div
+          role="status"
+          aria-label="Payment"
+          className={cn(
+            "mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3",
+            paid ? "border-emerald-600/30 bg-emerald-50 dark:bg-emerald-950" : "border-border bg-muted/40",
+          )}
+        >
+          <span className="text-lg font-semibold">
+            {paid && payment
+              ? `Paid on ${formatDate(payment.date)} by ${modeLabel(payment.mode)}`
+              : "Not paid yet"}
+            {paid && isOwner && <span className="block text-base font-normal text-muted-foreground">To cancel this purchase, cancel its payment first.</span>}
+          </span>
+          {paid && payment && isOwner && (
+            <CancelPaymentButton firmId={firmId} payment={payment} what={`payment for bill ${invoice.supplierInvoiceNo}`} />
+          )}
+          {!paid && (
+            <MarkPaidButton
+              firmId={firmId}
+              bill={{ id: invoice.id, billNo: invoice.supplierInvoiceNo, total: invoice.grandTotal, supplierName: invoice.billedToName, date: invoice.date }}
+            />
+          )}
+        </div>
+      )}
 
       {cancelled && (
         <p

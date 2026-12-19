@@ -233,4 +233,97 @@ export type PurchaseDetail = {
   invoice: PurchaseInvoice;
   lines: PurchaseLine[];
   taxSummary: TaxRow[];
+  /** The active payment if paid, else the latest cancelled one, else null. */
+  payment: Payment | null;
 };
+
+export type PaymentMode = "cash" | "upi" | "bank" | "cheque";
+
+/** A receipt from a customer (direction "received", R-number) or a purchase paid in full ("paid"). */
+export type Payment = {
+  id: string;
+  businessId: string;
+  contactId: string;
+  direction: "received" | "paid";
+  fy: string;
+  serial: number | null;
+  receiptNo: string | null;
+  invoiceId: string | null;
+  date: string;
+  amount: number;
+  kasar: number;
+  mode: PaymentMode;
+  note: string | null;
+  status: InvoiceStatus;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  createdAt: string;
+};
+
+export type BillState = "paid" | "part_paid" | "unpaid" | "cancelled";
+
+export type AccountBill = {
+  id: string;
+  date: string;
+  billNo: string;
+  total: number;
+  paid: number;
+  due: number;
+  state: BillState;
+  paymentId: string | null;
+};
+
+export type AccountPayment = {
+  id: string;
+  date: string;
+  receiptNo: string | null;
+  invoiceId: string | null;
+  billNo: string | null;
+  amount: number;
+  kasar: number;
+  mode: PaymentMode;
+  note: string | null;
+  status: InvoiceStatus;
+  cancelReason: string | null;
+};
+
+export type StatementRow = {
+  date: string;
+  particulars: string;
+  debit: number;
+  credit: number;
+  /** Running debit − credit. */
+  balance: number;
+  invoiceId: string | null;
+  paymentId: string | null;
+};
+
+/** One side of a party: as a customer (sale bills, receipts) or as a supplier (purchases, payments). */
+export type AccountSide = {
+  owed: number;
+  surplus: number;
+  oldestUnpaidDate: string | null;
+  overdue: boolean;
+  lastPayment: { date: string; amount: number; receiptNo: string | null } | null;
+  bills: AccountBill[];
+  payments: AccountPayment[];
+  statement: StatementRow[];
+};
+
+/** GET /api/contacts/:id/account */
+export type Account = {
+  contact: Contact;
+  today: string;
+  asCustomer: AccountSide | null;
+  asSupplier: AccountSide | null;
+};
+
+export type Dues = {
+  owed: number;
+  surplus: number;
+  oldestUnpaidDate: string | null;
+  overdue: boolean;
+  supplierOwed: number;
+};
+
+export type ContactWithDues = Contact & { dues: Dues };

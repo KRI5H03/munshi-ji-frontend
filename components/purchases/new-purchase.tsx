@@ -11,7 +11,9 @@ import { ChosenParty, ContactOption, moveToNextField, newLineKey, useSaveShortcu
 import { TotalsPanel } from "@/components/bills/new-bill/totals-panel";
 import { PurchaseLines } from "@/components/purchases/purchase-lines";
 import { useUnsavedChanges } from "@/components/shell/navigation-guard";
-import { Card, Field } from "@/components/ui/kit";
+import { Card, Field, SelectField } from "@/components/ui/kit";
+import { PAYMENT_MODES } from "@/lib/api/payments";
+import { cn } from "@/lib/utils";
 import { SearchSelect } from "@/components/ui/search-select";
 import { useFirmId } from "@/hooks/use-firm-id";
 import { useFreshForm } from "@/hooks/use-fresh-form";
@@ -70,6 +72,8 @@ function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: (
       transport: "",
       vehicleNo: "",
       station: "",
+      paid: "no",
+      payMode: "",
     },
   });
   const { control, register, setValue, setError, clearErrors, formState } = form;
@@ -100,6 +104,8 @@ function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: (
       // The list changes, and so does the stock of every item bought.
       void queryClient.invalidateQueries({ queryKey: keys.purchases(firmId) });
       void queryClient.invalidateQueries({ queryKey: keys.items(firmId) });
+      void queryClient.invalidateQueries({ queryKey: keys.accounts(firmId) });
+      void queryClient.invalidateQueries({ queryKey: keys.contacts(firmId) });
       toast.success(`Purchase ${invoice.supplierInvoiceNo} saved, ${formatRupees(invoice.grandTotal)}`);
       router.push(`/purchases/${invoice.id}`);
     },
@@ -237,6 +243,46 @@ function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: (
               {...register("supplierInvoiceNo")}
             />
             <Field label="Bill date" type="date" error={errors.date?.message} {...register("date")} />
+            <fieldset>
+              <legend className="mb-2 text-base font-medium">Payment</legend>
+              <div role="radiogroup" aria-label="Payment" className="inline-flex rounded-lg border border-input bg-card p-1">
+                {(["no", "yes"] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="radio"
+                    aria-checked={values.paid === v}
+                    onClick={() => {
+                      setValue("paid", v, { shouldDirty: true });
+                      if (v === "no") setValue("payMode", "");
+                      clearErrors("payMode");
+                    }}
+                    className={cn(
+                      "h-10 rounded-md px-4 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                      values.paid === v ? "bg-accent font-semibold text-accent-foreground" : "text-muted-foreground hover:bg-muted",
+                    )}
+                  >
+                    {v === "no" ? "Not paid" : "Paid"}
+                  </button>
+                ))}
+              </div>
+              {values.paid === "yes" && (
+                <SelectField
+                  label="Paid by"
+                  className="mt-3"
+                  hint="The whole bill, on the bill date."
+                  error={errors.payMode?.message}
+                  {...register("payMode")}
+                >
+                  <option value="">Choose</option>
+                  {PAYMENT_MODES.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </SelectField>
+              )}
+            </fieldset>
           </div>
         </Card>
 
