@@ -1,14 +1,26 @@
 import { api } from "@/lib/api/client";
 import type { Invoice, SaleDetail, SaleRow } from "@/lib/types";
+import { PAGE_SIZE, type PageOf, type Paged, type Sort } from "@/lib/paging";
 
-/** GET /api/sales: newest first, at most 100. `search` matches customer name or bill number. */
-export async function listSales(search: string, signal?: AbortSignal): Promise<SaleRow[]> {
-  const res = await api<{ sales: SaleRow[] }>("/sales", { query: { search: search || undefined }, signal });
-  return res.sales;
+/**
+ * GET /api/sales: one page of bills, newest first (or oldest), plus the total over every match.
+ * `q` matches customer name or bill number, over all bills.
+ */
+export async function listSales(
+  { q, sort, page }: { q: string; sort: Sort; page: number },
+  signal?: AbortSignal,
+): Promise<PageOf<SaleRow>> {
+  const res = await api<{ sales: SaleRow[] } & Paged>("/sales", {
+    query: { q: q || undefined, sort: sort === "oldest" ? "oldest" : undefined, page: String(page), pageSize: String(PAGE_SIZE) },
+    signal,
+  });
+  return { rows: res.sales, page: res.page, pageSize: res.pageSize, total: res.total };
 }
 
-/** The API returns at most this many bills per list. */
-export const SALES_LIMIT = 100;
+/** GET /api/sales/day: Bills today / Sales today, over every active bill of that date. */
+export function salesOnDay(date: string, signal?: AbortSignal): Promise<{ count: number; total: number }> {
+  return api("/sales/day", { query: { date }, signal });
+}
 
 /** Body of POST /api/sales. Money in paise, discounts in milli-percent. */
 export type CreateSaleBody = {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { CircleAlert, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Card, btnOutline, inputCls } from "@/components/ui/kit";
@@ -95,5 +96,16 @@ export function ListPlaceholder({ label, columns }: { label: string; columns: st
         ))}
       </ul>
     </div>
+  );
+}
+
+/** ?page=9 when the list now has fewer pages (rows were cancelled or deleted, or the link is old). */
+export function NoSuchPage({ page, firstPageHref }: { page: number; firstPageHref: string }) {
+  return (
+    <ListMessage title={`There is no page ${page}`}>
+      <Link href={firstPageHref} className={btnOutline}>
+        Go to page 1
+      </Link>
+    </ListMessage>
   );
 }

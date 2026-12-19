@@ -4,6 +4,13 @@ export const PAGE_SIZE = 50;
 
 export type Paged = { page: number; pageSize: number; total: number };
 
+export type PageOf<T> = Paged & { rows: T[] };
+
+export type Sort = "newest" | "oldest";
+
+/** ?sort= from the URL: "oldest", else newest (the default, left out of the URL). */
+export const sortFromUrl = (raw: string | null): Sort => (raw === "oldest" ? "oldest" : "newest");
+
 /** Which page numbers to show: always the first and last, the current one and its neighbours; null = "…". */
 export function pageNumbers(page: number, pages: number): (number | null)[] {
   if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);

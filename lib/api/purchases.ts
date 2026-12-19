@@ -1,14 +1,18 @@
 import { api } from "@/lib/api/client";
 import type { PurchaseDetail, PurchaseInvoice, PurchaseRow, PaymentMode } from "@/lib/types";
+import { PAGE_SIZE, type PageOf, type Paged, type Sort } from "@/lib/paging";
 
-/** GET /api/purchases: newest first, at most 100. `search` matches supplier name or supplier bill no. */
-export async function listPurchases(search: string, signal?: AbortSignal): Promise<PurchaseRow[]> {
-  const res = await api<{ purchases: PurchaseRow[] }>("/purchases", { query: { search: search || undefined }, signal });
-  return res.purchases;
+/** GET /api/purchases: one page, newest first (or oldest). `q` matches supplier name or supplier bill no. */
+export async function listPurchases(
+  { q, sort, page }: { q: string; sort: Sort; page: number },
+  signal?: AbortSignal,
+): Promise<PageOf<PurchaseRow>> {
+  const res = await api<{ purchases: PurchaseRow[] } & Paged>("/purchases", {
+    query: { q: q || undefined, sort: sort === "oldest" ? "oldest" : undefined, page: String(page), pageSize: String(PAGE_SIZE) },
+    signal,
+  });
+  return { rows: res.purchases, page: res.page, pageSize: res.pageSize, total: res.total };
 }
-
-/** The API returns at most this many purchases per list. */
-export const PURCHASES_LIMIT = 100;
 
 /** GST slabs a supplier's bill can carry, in basis points (5% = 500). */
 export const PURCHASE_GST_RATES_BP = [0, 500, 1200, 1800, 2800, 4000] as const;

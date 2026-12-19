@@ -20,22 +20,27 @@ export const keys = {
   firm: (businessId: string) => ["firm", businessId] as const,
   /** Prefix for every bill list of a firm; invalidate this after saving a bill. */
   sales: (businessId: string) => ["firm", businessId, "sales"] as const,
-  salesSearch: (businessId: string, search: string) => ["firm", businessId, "sales", { search }] as const,
+  salesPage: (businessId: string, q: { q: string; sort: string; page: number }) => ["firm", businessId, "sales", "list", q] as const,
+  salesDay: (businessId: string, date: string) => ["firm", businessId, "sales", "day", date] as const,
   sale: (businessId: string, id: string) => ["firm", businessId, "sales", "one", id] as const,
   /** Prefix for every purchase list of a firm; invalidate this after saving or cancelling a purchase. */
   purchases: (businessId: string) => ["firm", businessId, "purchases"] as const,
-  purchasesSearch: (businessId: string, search: string) => ["firm", businessId, "purchases", { search }] as const,
+  purchasesPage: (businessId: string, q: { q: string; sort: string; page: number }) =>
+    ["firm", businessId, "purchases", "list", q] as const,
   purchase: (businessId: string, id: string) => ["firm", businessId, "purchases", "one", id] as const,
   /** Prefix for every item list; invalidate after a bill is saved, since stock changes. */
   items: (businessId: string) => ["firm", businessId, "items"] as const,
   /** Every item list (searches), but not single items: refresh these after a delete. */
   itemLists: (businessId: string) => ["firm", businessId, "items", "list"] as const,
   itemsSearch: (businessId: string, search: string) => ["firm", businessId, "items", "list", { search }] as const,
+  itemsPage: (businessId: string, q: { q: string; page: number }) => ["firm", businessId, "items", "list", "page", q] as const,
   item: (businessId: string, id: string) => ["firm", businessId, "items", "one", id] as const,
   contacts: (businessId: string) => ["firm", businessId, "contacts"] as const,
   /** Every contact list (searches), but not single contacts: refresh these after a delete. */
   contactLists: (businessId: string) => ["firm", businessId, "contacts", "list"] as const,
   contactsSearch: (businessId: string, search: string) => ["firm", businessId, "contacts", "list", { search }] as const,
+  contactsPage: (businessId: string, q: { q: string; type: string; page: number }) =>
+    ["firm", businessId, "contacts", "list", "page", q] as const,
   contact: (businessId: string, id: string) => ["firm", businessId, "contacts", "one", id] as const,
   /** The party page; invalidate the firm's "accounts" after any bill or payment. */
   accounts: (businessId: string) => ["firm", businessId, "accounts"] as const,
