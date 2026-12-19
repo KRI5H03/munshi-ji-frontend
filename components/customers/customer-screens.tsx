@@ -13,7 +13,7 @@ import { ListError } from "@/components/ui/list-states";
 import { useFirmId } from "@/hooks/use-firm-id";
 import { useFreshForm } from "@/hooks/use-fresh-form";
 import { errorMessage, isApiError } from "@/lib/api/client";
-import { deleteContact, getContact } from "@/lib/api/contacts";
+import { deleteContact, getContact, getContactUsage, usageText } from "@/lib/api/contacts";
 import { keys } from "@/lib/query";
 import type { Contact, ContactType } from "@/lib/types";
 
@@ -30,6 +30,12 @@ function DeleteCustomer({ firmId, contact, onDeleted }: { firmId: string; contac
   const router = useRouter();
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
+  // Always asked fresh: a bill made a minute ago must hide Delete.
+  const usage = useQuery({
+    queryKey: keys.contactUsage(firmId, contact.id),
+    queryFn: ({ signal }) => getContactUsage(contact.id, signal),
+    staleTime: 0,
+  });
   const remove = useMutation({
     mutationFn: () => deleteContact(contact.id),
     onSuccess: () => {
@@ -43,8 +49,19 @@ function DeleteCustomer({ firmId, contact, onDeleted }: { firmId: string; contac
     onError: (error) => {
       setAsking(false);
       toast.error(errorMessage(error));
+      // CONTACT_IN_USE: a bill or payment came in meanwhile; show why Delete is gone.
+      void usage.refetch();
     },
   });
+
+  if (!usage.data) return null; // Delete shows only once we know the party is not in use
+  if (usage.data.inUse) {
+    return (
+      <p role="note" data-testid="delete-blocked" className="max-w-xl text-muted-foreground">
+        Can&apos;t delete: {contact.name} {usageText(usage.data)}. A party with bills or payments stays, so its account is kept.
+      </p>
+    );
+  }
 
   return (
     <>

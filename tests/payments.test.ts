@@ -44,3 +44,13 @@ describe("previewReceipt", () => {
     expect(previewReceipt([], 500, 0)).toEqual({ lines: [], toSurplus: 500 });
   });
 });
+
+describe("usageText (why a party cannot be deleted)", async () => {
+  const { usageText } = await import("@/lib/api/contacts");
+  const u = { saleBills: 0, purchaseBills: 0, payments: 0, owesYou: 0, youOwe: 0, inUse: true };
+  it("bills and dues, same words as the server", () => {
+    expect(usageText({ ...u, saleBills: 12, owesYou: 5_292_000 })).toBe("has 12 bills and owes ₹52,920");
+    expect(usageText({ ...u, purchaseBills: 1, youOwe: 52_550 })).toBe("has 1 bill and you owe them ₹525.50");
+    expect(usageText({ ...u, saleBills: 3, payments: 2 })).toBe("has 3 bills and 2 payments");
+  });
+});
