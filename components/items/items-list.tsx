@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { AdjustStockButton } from "@/components/items/adjust-stock";
@@ -8,10 +7,12 @@ import { StockText } from "@/components/items/stock-badge";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
 import { Card, PageHeader, btnOutline, btnPrimary } from "@/components/ui/kit";
-import { ListError, ListMessage, ListPlaceholder, ListSearch } from "@/components/ui/list-states";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { ListError, ListMessage, ListPlaceholder, ListSearch, NoSuchPage } from "@/components/ui/list-states";
+import { Pager } from "@/components/ui/pager";
+import { useListUrl, useUrlSearch } from "@/hooks/use-list-url";
 import { useFirmId } from "@/hooks/use-firm-id";
-import { ITEMS_LIMIT, listItems } from "@/lib/api/items";
+import { listItemsPage } from "@/lib/api/items";
+import { showingText } from "@/lib/paging";
 import { keys } from "@/lib/query";
 import type { Item } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -89,14 +90,16 @@ function ItemCards({ firmId, items }: { firmId: string; items: Item[] }) {
 
 export function ItemsList() {
   const firmId = useFirmId();
-  const [text, setText] = useState("");
-  const search = useDebouncedValue(text.trim(), 300);
-  const { data, error, isError, isPending, isPlaceholderData, refetch } = useQuery({
-    queryKey: keys.itemsSearch(firmId ?? "", search),
-    queryFn: ({ signal }) => listItems(search, signal),
+  const url = useListUrl();
+  const { text, setText, search, typing } = useUrlSearch(url);
+  const page = url.page;
+  const { data: paged, error, isError, isPending, isFetching, isPlaceholderData, refetch } = useQuery({
+    queryKey: keys.itemsPage(firmId ?? "", { q: search, page }),
+    queryFn: ({ signal }) => listItemsPage({ q: search, page }, signal),
     enabled: Boolean(firmId),
     placeholderData: keepPreviousData,
   });
+  const data = paged?.rows;
 
   let body: React.ReactNode;
   if (isError && !data) {
@@ -112,6 +115,8 @@ export function ItemsList() {
         </button>
       </ListMessage>
     );
+  } else if (data.length === 0 && page > 1) {
+    body = <NoSuchPage page={page} firstPageHref={url.href({ page: null })} />;
   } else if (data.length === 0) {
     body = (
       <ListMessage title="No items yet">
@@ -127,9 +132,7 @@ export function ItemsList() {
       <div className={cn("transition-opacity duration-150", isPlaceholderData && "opacity-60")}>
         <ItemsTable firmId={firmId ?? ""} items={data} />
         <ItemCards firmId={firmId ?? ""} items={data} />
-        {data.length >= ITEMS_LIMIT && (
-          <p className="mt-4 text-muted-foreground">Showing the first {ITEMS_LIMIT}, A to Z. Search to find others.</p>
-        )}
+        {paged && <Pager paged={paged} label="Items" hrefFor={(n) => url.href({ page: n === 1 ? null : n })} />}
       </div>
     );
   }
@@ -143,7 +146,7 @@ export function ItemsList() {
       />
       <ListSearch value={text} onChange={setText} label="Search items" placeholder="Search item name or design no." />
       <p className="sr-only" role="status">
-        {data ? `${data.length} shown` : ""}
+        {typing || (isFetching && isPlaceholderData) ? "Searching" : paged ? showingText(paged) : ""}
       </p>
       <div className="mt-6">{body}</div>
     </>

@@ -1,14 +1,11 @@
 import { api } from "@/lib/api/client";
 import type { Contact, ContactType } from "@/lib/types";
 
-/** GET /api/contacts: A to Z, at most 50. `search` matches name or city. */
+/** For the party pickers: the first 50 parties A to Z that match `search` (name or city). */
 export async function listContacts(search: string, signal?: AbortSignal): Promise<Contact[]> {
-  const res = await api<{ contacts: Contact[] }>("/contacts", { query: { search: search || undefined }, signal });
+  const res = await api<{ contacts: Contact[] }>("/contacts", { query: { q: search || undefined }, signal });
   return res.contacts;
 }
-
-/** The API returns at most this many parties per list. */
-export const CONTACTS_LIMIT = 50;
 
 export function canBeBilled(contact: Contact): boolean {
   return contact.contactType === "customer" || contact.contactType === "both";

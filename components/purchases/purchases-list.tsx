@@ -1,16 +1,18 @@
 "use client";
 
-import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
 import { CancelledLabel } from "@/components/ui/cancelled-label";
 import { Card, PageHeader, btnOutline, btnPrimary } from "@/components/ui/kit";
-import { ListError, ListMessage, ListPlaceholder, ListSearch } from "@/components/ui/list-states";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { ListError, ListMessage, ListPlaceholder, ListSearch, NoSuchPage } from "@/components/ui/list-states";
+import { OrderToggle } from "@/components/ui/order-toggle";
+import { Pager } from "@/components/ui/pager";
+import { useListUrl, useUrlSearch } from "@/hooks/use-list-url";
 import { useFirmId } from "@/hooks/use-firm-id";
-import { PURCHASES_LIMIT, listPurchases } from "@/lib/api/purchases";
+import { listPurchases } from "@/lib/api/purchases";
+import { showingText, sortFromUrl } from "@/lib/paging";
 import { formatDate, formatRupees } from "@/lib/money";
 import { keys } from "@/lib/query";
 import type { PurchaseRow } from "@/lib/types";
@@ -110,16 +112,18 @@ function PurchaseCards({ purchases }: { purchases: PurchaseRow[] }) {
 
 export function PurchasesList() {
   const firmId = useFirmId();
-  const [text, setText] = useState("");
-  const search = useDebouncedValue(text.trim(), 300);
-  const { data, error, isError, isPending, isFetching, isPlaceholderData, refetch } = useQuery({
-    queryKey: keys.purchasesSearch(firmId ?? "", search),
-    queryFn: ({ signal }) => listPurchases(search, signal),
+  const url = useListUrl();
+  const { text, setText, search, typing } = useUrlSearch(url);
+  const sort = sortFromUrl(url.get("sort"));
+  const page = url.page;
+  const { data: paged, error, isError, isPending, isFetching, isPlaceholderData, refetch } = useQuery({
+    queryKey: keys.purchasesPage(firmId ?? "", { q: search, sort, page }),
+    queryFn: ({ signal }) => listPurchases({ q: search, sort, page }, signal),
     enabled: Boolean(firmId),
-    // While a new search loads, keep showing the last result instead of flashing placeholders.
+    // While the next page or search loads, keep showing the last one instead of flashing placeholders.
     placeholderData: keepPreviousData,
   });
-  const typing = text.trim() !== search;
+  const data = paged?.rows;
 
   let body: React.ReactNode;
   if (isError && !data) {
@@ -135,6 +139,8 @@ export function PurchasesList() {
         </button>
       </ListMessage>
     );
+  } else if (data.length === 0 && page > 1) {
+    body = <NoSuchPage page={page} firstPageHref={url.href({ page: null })} />;
   } else if (data.length === 0) {
     body = (
       <ListMessage title="No purchases yet">
@@ -152,26 +158,31 @@ export function PurchasesList() {
       <div className={cn("transition-opacity duration-150", isPlaceholderData && "opacity-60")}>
         <PurchasesTable purchases={data} />
         <PurchaseCards purchases={data} />
-        {data.length >= PURCHASES_LIMIT && (
-          <p className="mt-4 text-muted-foreground">
-            Showing the latest {PURCHASES_LIMIT} purchases. Search to find older ones.
-          </p>
-        )}
+        {paged && <Pager paged={paged} label="Purchases" hrefFor={(n) => url.href({ page: n === 1 ? null : n })} />}
       </div>
     );
   }
 
   return (
     <>
-      <PageHeader title="Purchases" sub="Bills from suppliers, newest first" actions={<PrimaryAction sectionHref="/purchases" />} />
-      <ListSearch
-        value={text}
-        onChange={setText}
-        label="Search purchases"
-        placeholder="Search supplier name or supplier bill no."
+      <PageHeader
+        title="Purchases"
+        sub={`Bills from suppliers, ${sort === "oldest" ? "oldest" : "newest"} first`}
+        actions={<PrimaryAction sectionHref="/purchases" />}
       />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1 basis-72">
+          <ListSearch
+            value={text}
+            onChange={setText}
+            label="Search purchases"
+            placeholder="Search supplier name or supplier bill no."
+          />
+        </div>
+        <OrderToggle value={sort} onChange={(o) => url.set({ sort: o === "oldest" ? o : null, page: null })} />
+      </div>
       <p className="sr-only" role="status">
-        {typing || (isFetching && isPlaceholderData) ? "Searching" : data ? `${data.length} purchases shown` : ""}
+        {typing || (isFetching && isPlaceholderData) ? "Searching" : paged ? showingText(paged) : ""}
       </p>
       <div className="mt-6">{body}</div>
     </>

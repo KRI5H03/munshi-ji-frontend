@@ -1,14 +1,21 @@
 import { api } from "@/lib/api/client";
 import type { Item } from "@/lib/types";
+import { PAGE_SIZE, type PageOf, type Paged } from "@/lib/paging";
 
-/** GET /api/items: A to Z by description, at most 50. `search` matches description or design no. */
+/** For the item pickers: the first 50 items A to Z that match `search` (description or design no.). */
 export async function listItems(search: string, signal?: AbortSignal): Promise<Item[]> {
-  const res = await api<{ items: Item[] }>("/items", { query: { search: search || undefined }, signal });
+  const res = await api<{ items: Item[] }>("/items", { query: { q: search || undefined }, signal });
   return res.items;
 }
 
-/** The API returns at most this many items per list. */
-export const ITEMS_LIMIT = 50;
+/** GET /api/items: one page A to Z, with the total over every match. */
+export async function listItemsPage({ q, page }: { q: string; page: number }, signal?: AbortSignal): Promise<PageOf<Item>> {
+  const res = await api<{ items: Item[] } & Paged>("/items", {
+    query: { q: q || undefined, page: String(page), pageSize: String(PAGE_SIZE) },
+    signal,
+  });
+  return { rows: res.items, page: res.page, pageSize: res.pageSize, total: res.total };
+}
 
 export async function getItem(id: string, signal?: AbortSignal): Promise<Item> {
   const res = await api<{ item: Item }>(`/items/${encodeURIComponent(id)}`, { signal });

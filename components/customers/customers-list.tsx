@@ -1,19 +1,19 @@
 "use client";
 
-import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
 import { Card, PageHeader, btnOutline, btnPrimary } from "@/components/ui/kit";
-import { ListError, ListMessage, ListPlaceholder, ListSearch } from "@/components/ui/list-states";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { ListError, ListMessage, ListPlaceholder, ListSearch, NoSuchPage } from "@/components/ui/list-states";
+import { Pager } from "@/components/ui/pager";
+import { useListUrl, useUrlSearch } from "@/hooks/use-list-url";
 import { useFirmId } from "@/hooks/use-firm-id";
-import { CONTACTS_LIMIT } from "@/lib/api/contacts";
 import { listContactsWithDues } from "@/lib/api/payments";
 import { formatRupees } from "@/lib/money";
+import { showingText } from "@/lib/paging";
 import { keys } from "@/lib/query";
-import { contactTypeLabel, matchesFilter, type ContactFilter as Filter } from "@/lib/schemas/contact";
+import { contactTypeLabel, type ContactFilter as Filter } from "@/lib/schemas/contact";
 import type { Contact, ContactWithDues } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -150,19 +150,21 @@ function ContactCards({ contacts }: { contacts: ContactWithDues[] }) {
   );
 }
 
+const filterFromUrl = (raw: string | null): Filter => (raw === "customers" || raw === "suppliers" ? raw : "all");
+
 export function CustomersList() {
   const firmId = useFirmId();
-  const [text, setText] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
-  const search = useDebouncedValue(text.trim(), 300);
-  const { data: all, error, isError, isPending, isPlaceholderData, refetch } = useQuery({
-    queryKey: [...keys.contactsSearch(firmId ?? "", search), "dues"],
-    queryFn: ({ signal }) => listContactsWithDues(search, signal),
+  const url = useListUrl();
+  const { text, setText, search, typing } = useUrlSearch(url);
+  const filter = filterFromUrl(url.get("type"));
+  const page = url.page;
+  const { data: paged, error, isError, isPending, isFetching, isPlaceholderData, refetch } = useQuery({
+    queryKey: [...keys.contactsPage(firmId ?? "", { q: search, type: filter, page }), "dues"],
+    queryFn: ({ signal }) => listContactsWithDues({ q: search, type: filter, page }, signal),
     enabled: Boolean(firmId),
     placeholderData: keepPreviousData,
   });
-  // The API has no type filter, so the fetched list (at most 50) is filtered here.
-  const data = all?.filter((c) => matchesFilter(c, filter));
+  const data = paged?.rows;
   const kind = filter === "suppliers" ? "supplier" : filter === "customers" ? "customer" : "party";
 
   let body: React.ReactNode;
@@ -179,12 +181,11 @@ export function CustomersList() {
         </button>
       </ListMessage>
     );
-  } else if (data.length === 0 && filter !== "all" && all && all.length > 0) {
+  } else if (data.length === 0 && page > 1) {
+    body = <NoSuchPage page={page} firstPageHref={url.href({ page: null })} />;
+  } else if (data.length === 0 && filter !== "all") {
     body = (
-      <ListMessage title={filter === "suppliers" ? "No suppliers here" : "No customers here"}>
-        {all.length >= CONTACTS_LIMIT && (
-          <p className="text-muted-foreground">Only the first {CONTACTS_LIMIT} parties, A to Z, are checked. Search by name to find others.</p>
-        )}
+      <ListMessage title={filter === "suppliers" ? "No suppliers yet" : "No customers yet"}>
         {filter === "suppliers" ? (
           <GuardedLink href="/customers/new?type=supplier" className={btnPrimary}>
             <Plus className="size-5" aria-hidden />
@@ -213,11 +214,7 @@ export function CustomersList() {
       <div className={cn("transition-opacity duration-150", isPlaceholderData && "opacity-60")}>
         <ContactsTable contacts={data} />
         <ContactCards contacts={data} />
-        {all && all.length >= CONTACTS_LIMIT && (
-          <p className="mt-4 text-muted-foreground">
-            Showing the first {CONTACTS_LIMIT}, A to Z. Search to find others.
-          </p>
-        )}
+        {paged && <Pager paged={paged} label="Customers" hrefFor={(n) => url.href({ page: n === 1 ? null : n })} />}
       </div>
     );
   }
@@ -241,10 +238,10 @@ export function CustomersList() {
         <div className="min-w-0 flex-1 basis-72">
           <ListSearch value={text} onChange={setText} label="Search customers and suppliers" placeholder="Search name or city" />
         </div>
-        <FilterTabs value={filter} onChange={setFilter} />
+        <FilterTabs value={filter} onChange={(f) => url.set({ type: f === "all" ? null : f, page: null })} />
       </div>
       <p className="sr-only" role="status">
-        {data ? `${data.length} shown` : ""}
+        {typing || (isFetching && isPlaceholderData) ? "Searching" : paged ? showingText(paged) : ""}
       </p>
       <div className="mt-6">{body}</div>
     </>

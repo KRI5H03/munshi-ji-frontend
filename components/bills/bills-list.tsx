@@ -1,43 +1,34 @@
 "use client";
 
-import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
 import { CancelledLabel } from "@/components/ui/cancelled-label";
 import { Card, PageHeader, btnOutline, btnPrimary } from "@/components/ui/kit";
-import { ListError, ListMessage, ListPlaceholder, ListSearch } from "@/components/ui/list-states";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { ListError, ListMessage, ListPlaceholder, ListSearch, NoSuchPage } from "@/components/ui/list-states";
+import { OrderToggle } from "@/components/ui/order-toggle";
+import { Pager } from "@/components/ui/pager";
+import { useListUrl, useUrlSearch } from "@/hooks/use-list-url";
 import { useFirmId } from "@/hooks/use-firm-id";
-import { SALES_LIMIT, listSales } from "@/lib/api/sales";
+import { listSales, salesOnDay } from "@/lib/api/sales";
+import { showingText, sortFromUrl } from "@/lib/paging";
 import { formatDate, formatRupees, todayIso } from "@/lib/money";
 import { keys } from "@/lib/query";
 import type { SaleRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-function useSales(search: string) {
-  const firmId = useFirmId();
-  return useQuery({
-    queryKey: keys.salesSearch(firmId ?? "", search),
-    queryFn: ({ signal }) => listSales(search, signal),
-    enabled: Boolean(firmId),
-    // While a new search loads, keep showing the last result instead of flashing placeholders.
-    placeholderData: keepPreviousData,
-  });
-}
-
-function todaysBills(sales: SaleRow[], today: string): SaleRow[] {
-  return sales.filter((s) => s.date === today && s.status === "active");
-}
-
 function Today() {
-  // The unsearched list: shared with the list below when the search box is empty.
-  const { data, isError } = useSales("");
-  // The date is read only once bills are here, which is always in the browser, never while prerendering.
-  const todays = data && todaysBills(data, todayIso());
-  const count = todays?.length;
-  const total = todays?.reduce((sum, s) => sum + s.grandTotal, 0);
+  const firmId = useFirmId();
+  // The date is read in the browser only (the query is off until the firm is known), never while prerendering.
+  const today = firmId ? todayIso() : "";
+  const { data, isError } = useQuery({
+    queryKey: keys.salesDay(firmId ?? "", today),
+    queryFn: ({ signal }) => salesOnDay(today, signal),
+    enabled: Boolean(firmId),
+  });
+  const count = data?.count;
+  const total = data?.total;
 
   const value = (text: string | undefined) =>
     text === undefined ? (
@@ -54,7 +45,7 @@ function Today() {
     <div className="grid gap-4 sm:grid-cols-2" aria-busy={data === undefined && !isError}>
       <Card>
         <p className="text-muted-foreground">Bills today</p>
-        <p className="num mt-1 text-3xl font-bold">{value(count?.toString())}</p>
+        <p className="num mt-1 text-3xl font-bold">{value(count?.toLocaleString("en-IN"))}</p>
       </Card>
       <Card>
         <p className="text-muted-foreground">Sales today</p>
@@ -141,10 +132,19 @@ function BillCards({ sales }: { sales: SaleRow[] }) {
 }
 
 export function BillsList() {
-  const [text, setText] = useState("");
-  const search = useDebouncedValue(text.trim(), 300);
-  const { data, error, isError, isPending, isFetching, isPlaceholderData, refetch } = useSales(search);
-  const typing = text.trim() !== search;
+  const firmId = useFirmId();
+  const url = useListUrl();
+  const { text, setText, search, typing } = useUrlSearch(url);
+  const sort = sortFromUrl(url.get("sort"));
+  const page = url.page;
+  const { data: paged, error, isError, isPending, isFetching, isPlaceholderData, refetch } = useQuery({
+    queryKey: keys.salesPage(firmId ?? "", { q: search, sort, page }),
+    queryFn: ({ signal }) => listSales({ q: search, sort, page }, signal),
+    enabled: Boolean(firmId),
+    // While the next page or search loads, keep showing the last one instead of flashing placeholders.
+    placeholderData: keepPreviousData,
+  });
+  const data = paged?.rows;
 
   let body: React.ReactNode;
   if (isError && !data) {
@@ -160,6 +160,8 @@ export function BillsList() {
         </button>
       </ListMessage>
     );
+  } else if (data.length === 0 && page > 1) {
+    body = <NoSuchPage page={page} firstPageHref={url.href({ page: null })} />;
   } else if (data.length === 0) {
     body = (
       <ListMessage title="No bills yet">
@@ -175,31 +177,30 @@ export function BillsList() {
       <div className={cn("transition-opacity duration-150", isPlaceholderData && "opacity-60")}>
         <BillsTable sales={data} />
         <BillCards sales={data} />
-        {data.length >= SALES_LIMIT && (
-          <p className="mt-4 text-muted-foreground">
-            Showing the latest {SALES_LIMIT} bills. Search to find older ones.
-          </p>
-        )}
+        {paged && <Pager paged={paged} label="Bills" hrefFor={(n) => url.href({ page: n === 1 ? null : n })} />}
       </div>
     );
   }
 
   return (
     <>
-      <PageHeader title="Bills" sub="Newest first" actions={<PrimaryAction sectionHref="/bills" />} />
+      <PageHeader title="Bills" sub={sort === "oldest" ? "Oldest first" : "Newest first"} actions={<PrimaryAction sectionHref="/bills" />} />
 
       <Today />
 
-      <div className="mt-6">
-        <ListSearch
-          value={text}
-          onChange={setText}
-          label="Search bills"
-          placeholder="Search customer name or bill number"
-        />
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1 basis-72">
+          <ListSearch
+            value={text}
+            onChange={setText}
+            label="Search bills"
+            placeholder="Search customer name or bill number"
+          />
+        </div>
+        <OrderToggle value={sort} onChange={(o) => url.set({ sort: o === "oldest" ? o : null, page: null })} />
       </div>
       <p className="sr-only" role="status">
-        {typing || (isFetching && isPlaceholderData) ? "Searching" : data ? `${data.length} bills shown` : ""}
+        {typing || (isFetching && isPlaceholderData) ? "Searching" : paged ? showingText(paged) : ""}
       </p>
 
       <div className="mt-6">{body}</div>
