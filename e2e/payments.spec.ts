@@ -58,6 +58,14 @@ for (const i of runs) {
       await expect(page.getByTestId("customer-oldest-unpaid")).toHaveText(shortDate("2026-09-05"));
       await expect(page.getByTestId("customer-last-payment")).toHaveText("None yet");
 
+      // Edit (top left) saves and comes back to this party page.
+      await page.getByRole("link", { name: `Edit ${customer.name}` }).click();
+      const city = ["Mathura", "Firozabad", "Aligarh"][i % 3]!;
+      await page.getByLabel("City").fill(city);
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await page.waitForURL(new RegExp(`/customers/${customer.id}$`));
+      await expect(page.getByText(`${city}, no GSTIN`)).toBeVisible();
+
       // Pay the oldest bill in full and part of the middle one (some runs with kasar).
       const kasar = i % 3 === 0 ? 1_000 + i * 100 : 0;
       const part = 1_000 + i * 500;
@@ -100,10 +108,11 @@ for (const i of runs) {
       const closing = page.getByTestId("customer-closing");
       expect(paise(await closing.textContent())).toBe(owed);
       await expect(closing).toContainText("Dr");
-      if (kasar) await expect(page.getByRole("cell", { name: /^Kasar on receipt R-\d+$/ })).toBeVisible();
+      if (kasar) await expect(page.getByRole("cell", { name: /^Kasar on receipt R-\d+\/\d{4}-\d{2}$/ })).toBeVisible();
 
       // Owner cancels the receipt: it stays (cancelled), the bills are due again.
       const receiptNo = saved.payments[0]!.receiptNo!;
+      expect(receiptNo).toMatch(/^R-\d+\/2026-27$/); // year in the number, like bills
       await page.getByRole("button", { name: `Cancel receipt ${receiptNo}` }).click();
       const cancelDialog = page.getByRole("dialog");
       await cancelDialog.getByRole("textbox", { name: "Reason" }).fill(`E2E wrong amount ${i}`);
@@ -142,6 +151,16 @@ for (const i of runs) {
       await expect(page.getByTestId("supplier-oldest-unpaid")).toHaveText(shortDate("2026-11-01"));
       await page.getByRole("button", { name: `Mark bill ${unpaid.supplierInvoiceNo} as paid` }).click();
       const dialog = page.getByRole("dialog");
+      // Before the bill date is refused on screen (and by the server).
+      await dialog.getByLabel("Paid on").fill("2026-10-31");
+      await dialog.getByRole("button", { name: "Mark as paid" }).click();
+      await expect(dialog).toContainText("Cannot be before the bill date, 1 Nov 2026");
+      const refused = await api.post(`/purchases/${unpaid.id}/pay`, { date: "2026-10-31", mode: "cash" }).then(
+        () => "OK",
+        (e: { body?: { error?: { code?: string } } }) => e.body?.error?.code,
+      );
+      expect(refused).toBe("PAID_BEFORE_BILL");
+      await dialog.getByLabel("Paid on").fill(["2026-11-01", "2026-11-15", "2026-12-01"][i % 3]!);
       await dialog.getByLabel("Mode").selectOption({ label: mode });
       await dialog.getByRole("button", { name: "Mark as paid" }).click();
       await expect(dialog).toBeHidden();
