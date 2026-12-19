@@ -24,7 +24,7 @@ import {
   type ContactFormValues,
 } from "@/lib/schemas/contact";
 import { STATES, stateName } from "@/lib/states";
-import type { Contact } from "@/lib/types";
+import type { Contact, ContactType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /**
@@ -34,11 +34,14 @@ import { cn } from "@/lib/utils";
 export function CustomerForm({
   firmId,
   saved,
+  startType = "customer",
   onFinished,
   footer,
 }: {
   firmId: string;
   saved?: Contact;
+  /** Type picked at the start on Add (Add supplier opens with Supplier). */
+  startType?: ContactType;
   onFinished: () => void;
   /** Extra controls under the form, like Delete on the edit page. */
   footer?: React.ReactNode;
@@ -49,12 +52,13 @@ export function CustomerForm({
   const [done, setDone] = useState(false);
   const schema = useMemo(() => contactSchema(saved), [saved]);
 
-  const form = useForm<ContactFormValues>({ resolver: zodResolver(schema), defaultValues: contactDefaults(saved) });
+  const form = useForm<ContactFormValues>({ resolver: zodResolver(schema), defaultValues: contactDefaults(saved, startType) });
   const { register, control, setError, setValue, formState } = form;
   const { errors, isDirty } = formState;
   useUnsavedChanges(isDirty && !done, onFinished);
 
   const gstin = useWatch({ control, name: "gstin" });
+  const contactType = useWatch({ control, name: "contactType" });
   const gstinState = stateFromGstin(gstin);
   // A valid GSTIN decides the state; keep the State box showing it.
   useEffect(() => {
@@ -142,7 +146,9 @@ export function CustomerForm({
               </label>
             ))}
           </div>
-          <p className="mt-2 text-muted-foreground">Only customers and “Both” can be billed.</p>
+          <p className="mt-2 text-muted-foreground">
+            Customers and “Both” can be billed. Suppliers and “Both” can be bought from.
+          </p>
         </fieldset>
 
         <Field label="City" autoComplete="off" error={errors.city?.message} {...register("city")} />
@@ -231,7 +237,7 @@ export function CustomerForm({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button type="submit" disabled={busy} className={cn(btnPrimary, "h-14 px-8 text-lg")}>
-          {busy ? "Saving" : saved ? "Save changes" : "Save customer"}
+          {busy ? "Saving" : saved ? "Save changes" : contactType === "supplier" ? "Save supplier" : "Save customer"}
         </button>
         {footer}
       </div>

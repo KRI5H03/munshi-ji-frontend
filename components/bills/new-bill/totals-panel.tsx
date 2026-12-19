@@ -23,6 +23,11 @@ export function TotalsPanel({
   saving,
   shortcut,
   error,
+  saveLabel = "Save bill",
+  note = "Saving gives the bill its number and opens it for printing. The saved bill shows the final figures.",
+  afterTotal,
+  emptyText,
+  incompleteText,
 }: {
   preview: BillPreview | null;
   interState: boolean;
@@ -32,6 +37,15 @@ export function TotalsPanel({
   saving: boolean;
   shortcut: string;
   error: React.ReactNode;
+  saveLabel?: string;
+  /** The line under the save button. */
+  note?: string;
+  /** Shown under the grand total, like a purchase's shipping cost (which is not part of it). */
+  afterTotal?: React.ReactNode;
+  /** Replaces "Enter pieces and rate…" / "Add an item…" when there is no total yet. */
+  emptyText?: string;
+  /** Replaces the "n items have no pieces or rate yet" warning. */
+  incompleteText?: (count: number) => string;
 }) {
   return (
     <Card className="xl:sticky xl:top-6" aria-labelledby="bill-total-title">
@@ -68,10 +82,17 @@ export function TotalsPanel({
             </output>
           </div>
           <p className="mt-2 text-muted-foreground">{amountInWords(preview.grandTotal)}</p>
+          {afterTotal}
           {incompleteLines > 0 && (
             <p className="mt-3 font-medium text-amber-800">
-              {incompleteLines === 1 ? "1 item has" : `${incompleteLines} items have`} no pieces or rate yet and
-              {incompleteLines === 1 ? " is" : " are"} not counted.
+              {incompleteText ? (
+                incompleteText(incompleteLines)
+              ) : (
+                <>
+                  {incompleteLines === 1 ? "1 item has" : `${incompleteLines} items have`} no pieces or rate yet and
+                  {incompleteLines === 1 ? " is" : " are"} not counted.
+                </>
+              )}
             </p>
           )}
         </>
@@ -79,25 +100,22 @@ export function TotalsPanel({
         <p className="mt-3 text-lg text-muted-foreground">
           {dateHasNoRule
             ? "There is no GST rule for this date. Check the bill date."
-            : hasLines
-              ? "Enter pieces and rate to see the total."
-              : "Add an item to see the total."}
+            : (emptyText ??
+              (hasLines ? "Enter pieces and rate to see the total." : "Add an item to see the total."))}
         </p>
       )}
 
       {error}
 
       <button type="submit" disabled={saving} className={cn(btnPrimary, "mt-6 h-14 w-full text-lg")}>
-        {saving ? "Saving" : "Save bill"}
+        {saving ? "Saving" : saveLabel}
         {!saving && (
           <kbd className="ml-2 hidden rounded sm:inline border border-primary-foreground/40 px-1.5 font-sans text-sm font-medium">
             {shortcut}
           </kbd>
         )}
       </button>
-      <p className="mt-3 text-muted-foreground">
-        Saving gives the bill its number and opens it for printing. The saved bill shows the final figures.
-      </p>
+      <p className="mt-3 text-muted-foreground">{note}</p>
     </Card>
   );
 }

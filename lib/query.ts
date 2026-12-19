@@ -22,6 +22,10 @@ export const keys = {
   sales: (businessId: string) => ["firm", businessId, "sales"] as const,
   salesSearch: (businessId: string, search: string) => ["firm", businessId, "sales", { search }] as const,
   sale: (businessId: string, id: string) => ["firm", businessId, "sales", "one", id] as const,
+  /** Prefix for every purchase list of a firm; invalidate this after saving or cancelling a purchase. */
+  purchases: (businessId: string) => ["firm", businessId, "purchases"] as const,
+  purchasesSearch: (businessId: string, search: string) => ["firm", businessId, "purchases", { search }] as const,
+  purchase: (businessId: string, id: string) => ["firm", businessId, "purchases", "one", id] as const,
   /** Prefix for every item list; invalidate after a bill is saved, since stock changes. */
   items: (businessId: string) => ["firm", businessId, "items"] as const,
   /** Every item list (searches), but not single items: refresh these after a delete. */

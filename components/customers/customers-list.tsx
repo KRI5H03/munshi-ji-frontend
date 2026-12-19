@@ -12,7 +12,7 @@ import { useFirmId } from "@/hooks/use-firm-id";
 import { CONTACTS_LIMIT, listContacts } from "@/lib/api/contacts";
 import { formatPhone } from "@/lib/money";
 import { keys } from "@/lib/query";
-import { contactTypeLabel } from "@/lib/schemas/contact";
+import { contactTypeLabel, matchesFilter, type ContactFilter as Filter } from "@/lib/schemas/contact";
 import { stateName } from "@/lib/states";
 import type { Contact } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,34 @@ function TypeLabel({ contact }: { contact: Contact }) {
     <span className="inline-flex items-center rounded-md border border-border bg-muted px-2 text-sm font-semibold text-muted-foreground">
       {contactTypeLabel(contact.contactType)}
     </span>
+  );
+}
+
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "customers", label: "Customers" },
+  { value: "suppliers", label: "Suppliers" },
+];
+
+function FilterTabs({ value, onChange }: { value: Filter; onChange: (value: Filter) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Show" className="inline-flex rounded-lg border border-input bg-card p-1">
+      {FILTERS.map((f) => (
+        <button
+          key={f.value}
+          type="button"
+          role="radio"
+          aria-checked={value === f.value}
+          onClick={() => onChange(f.value)}
+          className={cn(
+            "h-10 rounded-md px-4 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+            value === f.value ? "bg-accent font-semibold text-accent-foreground" : "text-muted-foreground hover:bg-muted",
+          )}
+        >
+          {f.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -56,7 +84,7 @@ function ContactsTable({ contacts }: { contacts: Contact[] }) {
                 <span className="block text-muted-foreground">{stateName(c.stateCode)}</span>
               </td>
               <td className="num px-4 py-3 whitespace-nowrap">
-                {c.gstin ?? <span className="text-muted-foreground">None</span>}
+                {c.gstin?.trim() || <span className="text-muted-foreground">—</span>}
               </td>
               <td className="num hidden px-4 py-3 whitespace-nowrap lg:table-cell">
                 {c.phone ? formatPhone(c.phone) : <span className="text-muted-foreground">None</span>}
@@ -105,13 +133,17 @@ function ContactCards({ contacts }: { contacts: Contact[] }) {
 export function CustomersList() {
   const firmId = useFirmId();
   const [text, setText] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
   const search = useDebouncedValue(text.trim(), 300);
-  const { data, error, isError, isPending, isPlaceholderData, refetch } = useQuery({
+  const { data: all, error, isError, isPending, isPlaceholderData, refetch } = useQuery({
     queryKey: keys.contactsSearch(firmId ?? "", search),
     queryFn: ({ signal }) => listContacts(search, signal),
     enabled: Boolean(firmId),
     placeholderData: keepPreviousData,
   });
+  // The API has no type filter, so the fetched list (at most 50) is filtered here.
+  const data = all?.filter((c) => matchesFilter(c, filter));
+  const kind = filter === "suppliers" ? "supplier" : filter === "customers" ? "customer" : "party";
 
   let body: React.ReactNode;
   if (isError && !data) {
@@ -120,11 +152,30 @@ export function CustomersList() {
     body = <ListPlaceholder label="Loading customers" columns={["flex-1", "w-28", "w-40", "w-28", "h-12 w-20"]} />;
   } else if (data.length === 0 && search) {
     body = (
-      <ListMessage title={`No customer matches “${search}”`}>
+      <ListMessage title={`No ${kind} matches “${search}”`}>
         <p className="text-muted-foreground">Search by name or city.</p>
         <button type="button" className={btnOutline} onClick={() => setText("")}>
           Clear search
         </button>
+      </ListMessage>
+    );
+  } else if (data.length === 0 && filter !== "all" && all && all.length > 0) {
+    body = (
+      <ListMessage title={filter === "suppliers" ? "No suppliers here" : "No customers here"}>
+        {all.length >= CONTACTS_LIMIT && (
+          <p className="text-muted-foreground">Only the first {CONTACTS_LIMIT} parties, A to Z, are checked. Search by name to find others.</p>
+        )}
+        {filter === "suppliers" ? (
+          <GuardedLink href="/customers/new?type=supplier" className={btnPrimary}>
+            <Plus className="size-5" aria-hidden />
+            Add a supplier
+          </GuardedLink>
+        ) : (
+          <GuardedLink href="/customers/new" className={btnPrimary}>
+            <Plus className="size-5" aria-hidden />
+            Add a customer
+          </GuardedLink>
+        )}
       </ListMessage>
     );
   } else if (data.length === 0) {
@@ -142,7 +193,7 @@ export function CustomersList() {
       <div className={cn("transition-opacity duration-150", isPlaceholderData && "opacity-60")}>
         <ContactsTable contacts={data} />
         <ContactCards contacts={data} />
-        {data.length >= CONTACTS_LIMIT && (
+        {all && all.length >= CONTACTS_LIMIT && (
           <p className="mt-4 text-muted-foreground">
             Showing the first {CONTACTS_LIMIT}, A to Z. Search to find others.
           </p>
@@ -153,8 +204,25 @@ export function CustomersList() {
 
   return (
     <>
-      <PageHeader title="Customers" sub="A to Z" actions={<PrimaryAction sectionHref="/customers" />} />
-      <ListSearch value={text} onChange={setText} label="Search customers" placeholder="Search name or city" />
+      <PageHeader
+        title="Customers"
+        sub="Customers and suppliers, A to Z"
+        actions={
+          <>
+            <GuardedLink href="/customers/new?type=supplier" className={btnOutline}>
+              <Plus className="size-5" aria-hidden />
+              Add supplier
+            </GuardedLink>
+            <PrimaryAction sectionHref="/customers" />
+          </>
+        }
+      />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1 basis-72">
+          <ListSearch value={text} onChange={setText} label="Search customers and suppliers" placeholder="Search name or city" />
+        </div>
+        <FilterTabs value={filter} onChange={setFilter} />
+      </div>
       <p className="sr-only" role="status">
         {data ? `${data.length} shown` : ""}
       </p>

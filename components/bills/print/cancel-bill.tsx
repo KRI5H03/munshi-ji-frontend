@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { CircleAlert } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -16,45 +17,69 @@ import { keys } from "@/lib/query";
 import type { Invoice, SaleDetail } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const QUICK_REASONS = ["Wrong party", "Wrong rate or quantity", "Goods returned", "Made twice by mistake"];
-
 const reasonSchema = z.object({
   reason: z.string().trim().min(1, "Give a reason, like “Wrong party”").max(200, "At most 200 characters"),
 });
 
-function CancelForm({ firmId, invoice, onDone }: { firmId: string; invoice: Invoice; onDone: () => void }) {
-  const queryClient = useQueryClient();
+/**
+ * The reason box, quick picks and the two buttons, for cancelling a bill or a purchase.
+ * A refusal from the server (like not enough stock to cancel) is shown inside the dialog.
+ */
+export function CancelReasonForm<T>({
+  quickReasons,
+  keepLabel,
+  submitLabel,
+  cancel,
+  onCancelled,
+  onAlreadyCancelled,
+  onRefused,
+  onDone,
+}: {
+  quickReasons: string[];
+  keepLabel: string;
+  submitLabel: string;
+  cancel: (reason: string) => Promise<T>;
+  onCancelled: (result: T) => void;
+  /** Someone cancelled it first: refresh, and the dialog closes. */
+  onAlreadyCancelled: () => void;
+  /** Any other refusal, after its message is shown. */
+  onRefused?: (error: unknown) => void;
+  onDone: () => void;
+}) {
+  const [serverError, setServerError] = useState<string | null>(null);
   const form = useForm<{ reason: string }>({ resolver: zodResolver(reasonSchema), defaultValues: { reason: "" } });
   const { register, setValue, setError, formState } = form;
 
-  const cancel = useMutation({
-    mutationFn: (reason: string) => cancelSale(invoice.id, reason),
-    onSuccess: (cancelled) => {
-      // Show the cancelled bill at once, then refresh: the lists and today's totals change,
-      // and every item on the bill got its stock back.
-      queryClient.setQueryData<SaleDetail>(keys.sale(firmId, cancelled.id), (old) =>
-        old ? { ...old, invoice: cancelled } : old,
-      );
-      void queryClient.invalidateQueries({ queryKey: keys.sales(firmId) });
-      void queryClient.invalidateQueries({ queryKey: keys.items(firmId) });
-      toast.success(`Bill ${cancelled.invoiceNo} cancelled. Its stock is back.`);
+  const mutation = useMutation({
+    mutationFn: cancel,
+    onSuccess: (result) => {
+      onCancelled(result);
       onDone();
     },
     onError: (error) => {
       if (applyFieldErrors(error, setError, ["reason"])) return;
       if (isApiError(error) && error.code === "ALREADY_CANCELLED") {
-        void queryClient.invalidateQueries({ queryKey: keys.sale(firmId, invoice.id) });
-        void queryClient.invalidateQueries({ queryKey: keys.sales(firmId) });
+        onAlreadyCancelled();
         toast.error(error.message);
         onDone();
         return;
       }
-      toast.error(errorMessage(error));
+      const message = errorMessage(error);
+      setServerError(message);
+      toast.error(message);
+      onRefused?.(error);
     },
   });
 
   return (
-    <form noValidate onSubmit={form.handleSubmit((v) => cancel.mutate(v.reason.trim()))} className="grid gap-5">
+    <form
+      noValidate
+      onSubmit={form.handleSubmit((v) => {
+        setServerError(null);
+        mutation.mutate(v.reason.trim());
+      })}
+      className="grid gap-5"
+    >
       <div>
         <TextareaField
           label="Reason"
@@ -65,7 +90,7 @@ function CancelForm({ firmId, invoice, onDone }: { firmId: string; invoice: Invo
           {...register("reason")}
         />
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Quick reasons">
-          {QUICK_REASONS.map((r) => (
+          {quickReasons.map((r) => (
             <button
               key={r}
               type="button"
@@ -77,16 +102,25 @@ function CancelForm({ firmId, invoice, onDone }: { firmId: string; invoice: Invo
           ))}
         </div>
       </div>
+      {serverError && (
+        <p
+          role="alert"
+          className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 font-medium text-destructive"
+        >
+          <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
+          {serverError}
+        </p>
+      )}
       <div className="flex flex-wrap justify-end gap-3">
-        <button type="button" disabled={cancel.isPending} onClick={onDone} className={btnOutline}>
-          Keep bill
+        <button type="button" disabled={mutation.isPending} onClick={onDone} className={btnOutline}>
+          {keepLabel}
         </button>
         <button
           type="submit"
-          disabled={cancel.isPending}
+          disabled={mutation.isPending}
           className={cn(btn, "bg-destructive text-white hover:bg-destructive/90")}
         >
-          {cancel.isPending ? "Cancelling" : "Cancel bill"}
+          {mutation.isPending ? "Cancelling" : submitLabel}
         </button>
       </div>
     </form>
@@ -96,6 +130,7 @@ function CancelForm({ firmId, invoice, onDone }: { firmId: string; invoice: Invo
 /** "Cancel bill" with a dialog asking for the reason. Only offered to the firm's owner. */
 export function CancelBillButton({ firmId, invoice }: { firmId: string; invoice: Invoice }) {
   const [open, setOpen] = useState(false);
+  const queryClient = useQueryClient();
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={btnDanger}>
@@ -113,7 +148,27 @@ export function CancelBillButton({ firmId, invoice }: { firmId: string; invoice:
         }
         onClose={() => setOpen(false)}
       >
-        <CancelForm firmId={firmId} invoice={invoice} onDone={() => setOpen(false)} />
+        <CancelReasonForm
+          quickReasons={["Wrong party", "Wrong rate or quantity", "Goods returned", "Made twice by mistake"]}
+          keepLabel="Keep bill"
+          submitLabel="Cancel bill"
+          cancel={(reason) => cancelSale(invoice.id, reason)}
+          onCancelled={(cancelled) => {
+            // Show the cancelled bill at once, then refresh: the lists and today's totals change,
+            // and every item on the bill got its stock back.
+            queryClient.setQueryData<SaleDetail>(keys.sale(firmId, cancelled.id), (old) =>
+              old ? { ...old, invoice: cancelled } : old,
+            );
+            void queryClient.invalidateQueries({ queryKey: keys.sales(firmId) });
+            void queryClient.invalidateQueries({ queryKey: keys.items(firmId) });
+            toast.success(`Bill ${cancelled.invoiceNo} cancelled. Its stock is back.`);
+          }}
+          onAlreadyCancelled={() => {
+            void queryClient.invalidateQueries({ queryKey: keys.sale(firmId, invoice.id) });
+            void queryClient.invalidateQueries({ queryKey: keys.sales(firmId) });
+          }}
+          onDone={() => setOpen(false)}
+        />
       </FormDialog>
     </>
   );

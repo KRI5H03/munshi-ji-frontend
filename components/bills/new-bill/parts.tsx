@@ -1,0 +1,271 @@
+"use client";
+
+// Pieces shared by New bill and New purchase: party and item pickers, the item lines,
+// Enter-to-next-field and Ctrl+S. Both forms keep their lines as BillLineValues.
+
+import { useEffect } from "react";
+import { Trash2 } from "lucide-react";
+import type { UseFormRegisterReturn } from "react-hook-form";
+import { Card, Field, btnOutline } from "@/components/ui/kit";
+import { SearchSelect } from "@/components/ui/search-select";
+import { listItems } from "@/lib/api/items";
+import { parseQty, parseRupees } from "@/lib/bill/parse";
+import { formatBp, formatPaise } from "@/lib/money";
+import { keys } from "@/lib/query";
+import type { BillLineValues } from "@/lib/schemas/sale";
+import { stateName } from "@/lib/states";
+import { stockLevel } from "@/lib/stock";
+import type { Business, Contact, Item } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+export const ADD_ITEM_ID = "add-item-search";
+const LINE_COLS = "@2xl:grid-cols-[1.5rem_minmax(0,1fr)_6.5rem_8rem_8rem_3rem]";
+
+export function ContactOption({ contact }: { contact: Contact }) {
+  return (
+    <span className="block">
+      <span className="block text-lg font-bold">{contact.name}</span>
+      <span className="num block text-muted-foreground">
+        {contact.city}, {contact.gstin ? `GSTIN ${contact.gstin}` : "no GSTIN"}
+      </span>
+    </span>
+  );
+}
+
+export function ItemOption({ item }: { item: Item }) {
+  const level = stockLevel(item.stockQty);
+  const out = level === "out";
+  const low = level === "low";
+  return (
+    <span className="flex items-start justify-between gap-4">
+      <span className="min-w-0">
+        <span className="block text-lg font-bold">{item.description}</span>
+        <span className="num block text-muted-foreground">
+          {item.designNo}, HSN {item.hsnCode}
+        </span>
+      </span>
+      <span
+        className={cn(
+          "num shrink-0 text-right whitespace-nowrap",
+          out ? "font-semibold text-destructive" : low ? "font-semibold text-amber-800" : "text-muted-foreground",
+        )}
+      >
+        {out ? "Out of stock" : `${item.stockQty} ${item.unit.toLowerCase()} in stock`}
+      </span>
+    </span>
+  );
+}
+
+/** The chosen party, with a button to choose again. */
+export function ChosenParty({
+  contact,
+  firm,
+  onChange,
+  changeLabel,
+  showTaxNote,
+}: {
+  contact: Contact;
+  firm: Business | undefined;
+  onChange: () => void;
+  changeLabel: string;
+  showTaxNote?: boolean;
+}) {
+  const sameState = firm ? contact.stateCode === firm.stateCode : undefined;
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3">
+      <div className="min-w-0">
+        <p className="text-lg font-bold">{contact.name}</p>
+        <p className="num text-muted-foreground">
+          {contact.city}, {stateName(contact.stateCode)}, {contact.gstin ? `GSTIN ${contact.gstin}` : "no GSTIN"}
+        </p>
+        {showTaxNote && sameState !== undefined && (
+          <p className="mt-1 font-medium">
+            {sameState
+              ? `Same state as your firm, so CGST and SGST.`
+              : `Other state (${stateName(contact.stateCode)}), so IGST.`}
+          </p>
+        )}
+      </div>
+      <button type="button" onClick={onChange} className={cn(btnOutline, "h-11")}>
+        {changeLabel}
+      </button>
+    </div>
+  );
+}
+
+export function newLineKey() {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random()}`;
+}
+
+/** Enter moves to the next field instead of submitting, like Busy and Tally. */
+export function moveToNextField(event: React.KeyboardEvent<HTMLFormElement>) {
+  if (event.key !== "Enter" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement) || ["checkbox", "radio", "submit", "button"].includes(target.type)) return;
+  event.preventDefault();
+  const fields = [
+    ...event.currentTarget.querySelectorAll<HTMLElement>(
+      "input:not([type=hidden]):not([disabled]):not([readonly]), select:not([disabled]), button[type=submit]",
+    ),
+  ].filter((el) => el.checkVisibility());
+  fields[fields.indexOf(target) + 1]?.focus();
+}
+
+/** Ctrl+S (Cmd+S on a Mac) submits the form. */
+export function useSaveShortcut(formRef: React.RefObject<HTMLFormElement | null>) {
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        formRef.current?.requestSubmit();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [formRef]);
+}
+
+/** The items card: one row per line (pieces, rate, amount, GST rate) and an item search to add another. */
+export function ItemLines({
+  firmId,
+  fields,
+  lines,
+  maxLines,
+  registerLine,
+  lineErrors,
+  lineGst,
+  onRemove,
+  onAdd,
+  addError,
+  canPickOutOfStock,
+  removeLabel,
+}: {
+  firmId: string;
+  /** useFieldArray's fields: a stable id and the item picked. */
+  fields: { id: string; item: Item }[];
+  /** The lines as typed, same order as `fields`. */
+  lines: BillLineValues[];
+  maxLines: number;
+  registerLine: (index: number, field: "qty" | "rate") => UseFormRegisterReturn;
+  lineErrors: (index: number) => { qty?: string; rate?: string };
+  lineGst: (index: number) => number | undefined;
+  onRemove: (index: number) => void;
+  onAdd: (item: Item) => void;
+  addError?: string;
+  /** A purchase brings stock in, so an item with none left can still be picked. */
+  canPickOutOfStock: boolean;
+  removeLabel: (item: Item) => string;
+}) {
+  return (
+    <Card className="@container p-0 sm:p-0">
+      <h2 className="sr-only">Items</h2>
+      {fields.length > 0 && (
+        <div
+          aria-hidden
+          className={cn(
+            "hidden gap-3 border-b border-border bg-muted/60 px-6 py-3 font-semibold text-muted-foreground @2xl:grid",
+            LINE_COLS,
+          )}
+        >
+          <span>#</span>
+          <span>Item</span>
+          <span className="text-right">Pieces</span>
+          <span className="text-right">Rate (₹)</span>
+          <span className="text-right">Amount (₹)</span>
+          <span />
+        </div>
+      )}
+
+      <ol>
+        {fields.map((field, index) => {
+          const line = lines[index] ?? { qty: "", rate: "" };
+          const qty = parseQty(line.qty);
+          const rate = parseRupees(line.rate);
+          const amount = qty !== null && rate !== null ? qty * rate : null;
+          const { qty: qtyError, rate: rateError } = lineErrors(index);
+          const gst = lineGst(index);
+          return (
+            <li
+              key={field.id}
+              className={cn(
+                "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_3rem] items-start gap-3 border-b border-border px-4 py-4 @2xl:px-6",
+                LINE_COLS,
+              )}
+            >
+              <span className="num hidden pt-3 text-muted-foreground @2xl:block">{index + 1}</span>
+              <div className="col-span-3 min-w-0 @2xl:col-span-1 @2xl:pt-1">
+                <p className="text-lg font-bold">{field.item.description}</p>
+                <p className="num text-muted-foreground">
+                  {field.item.designNo}, HSN {field.item.hsnCode}, {field.item.stockQty} in stock
+                </p>
+              </div>
+              <Field
+                label="Pieces"
+                aria-label={`Pieces, line ${index + 1}`}
+                className="[&>label]:text-muted-foreground @2xl:[&>label]:sr-only"
+                inputMode="numeric"
+                autoComplete="off"
+                inputClassName="num text-right"
+                error={qtyError}
+                {...registerLine(index, "qty")}
+              />
+              <Field
+                label="Rate (₹)"
+                aria-label={`Rate in rupees, line ${index + 1}`}
+                className="[&>label]:text-muted-foreground @2xl:[&>label]:sr-only"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0.00"
+                inputClassName="num text-right"
+                error={rateError}
+                {...registerLine(index, "rate")}
+              />
+              <div className="order-last col-span-3 text-right @2xl:order-none @2xl:col-span-1 @2xl:pt-2.5">
+                <p className="num text-lg font-bold">
+                  <span className="font-normal text-muted-foreground @2xl:hidden">Amount </span>
+                  {amount === null ? "—" : formatPaise(amount)}
+                </p>
+                {gst !== undefined && <p className="num text-muted-foreground">GST {formatBp(gst)}</p>}
+              </div>
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => onRemove(index)}
+                aria-label={removeLabel(field.item)}
+                className="flex size-12 items-center justify-center self-end rounded-lg text-destructive hover:bg-destructive/5 @2xl:self-start"
+              >
+                <Trash2 className="size-5" aria-hidden />
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="p-4 @2xl:px-6">
+        {fields.length < maxLines ? (
+          <SearchSelect<Item>
+            label={fields.length ? "Add another item" : "Add item"}
+            placeholder="Search item by name or design no."
+            enabled
+            queryKey={(s) => keys.itemsSearch(firmId, s)}
+            fetch={listItems}
+            getKey={(i) => i.id}
+            getText={(i) => `${i.description}, ${i.designNo}, ${i.stockQty} in stock`}
+            isDisabled={canPickOutOfStock ? undefined : (i) => i.stockQty <= 0}
+            renderOption={(i) => <ItemOption item={i} />}
+            onSelect={onAdd}
+            emptyText={(s) => (s ? `No item matches “${s}”` : "No items yet. Add one under Items.")}
+            error={addError}
+            inputClassName="border-dashed"
+            id={ADD_ITEM_ID}
+          />
+        ) : (
+          <p className="text-muted-foreground">A bill can have at most {maxLines} items.</p>
+        )}
+      </div>
+    </Card>
+  );
+}

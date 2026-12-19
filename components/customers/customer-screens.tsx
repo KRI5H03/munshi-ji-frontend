@@ -2,19 +2,20 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CustomerForm } from "@/components/customers/customer-form";
+import { BackLink } from "@/components/shell/back-link";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Card, btnDanger, btnOutline } from "@/components/ui/kit";
+import { Card, PageHeader, btnDanger, btnOutline } from "@/components/ui/kit";
 import { ListError } from "@/components/ui/list-states";
 import { useFirmId } from "@/hooks/use-firm-id";
 import { useFreshForm } from "@/hooks/use-fresh-form";
 import { errorMessage, isApiError } from "@/lib/api/client";
 import { deleteContact, getContact } from "@/lib/api/contacts";
 import { keys } from "@/lib/query";
-import type { Contact } from "@/lib/types";
+import type { Contact, ContactType } from "@/lib/types";
 
 function FormPlaceholder() {
   return (
@@ -107,11 +108,38 @@ export function EditCustomer() {
   return <EditCustomerLoaded key={firmId} firmId={firmId} id={id} />;
 }
 
+/** `/customers/new?type=supplier` starts with Supplier picked. Rendered inside Suspense (it reads the address). */
 export function NewCustomer() {
   const firmId = useFirmId();
   const { formKey, markFinished } = useFreshForm();
-  if (!firmId) return <FormPlaceholder />;
-  return <CustomerForm key={`${firmId}:${formKey}`} firmId={firmId} onFinished={markFinished} />;
+  const type = useSearchParams().get("type");
+  const startType: ContactType = type === "supplier" || type === "both" ? type : "customer";
+  const title = startType === "supplier" ? "Add supplier" : "Add customer";
+  return (
+    <>
+      <PageHeader title={title} back={<BackLink href="/customers" to="customers" />} />
+      {firmId ? (
+        <CustomerForm
+          key={`${firmId}:${startType}:${formKey}`}
+      firmId={firmId}
+          startType={startType}
+          onFinished={markFinished}
+        />
+      ) : (
+        <FormPlaceholder />
+      )}
+    </>
+  );
+}
+
+/** What shows while the address is read: the usual Add customer page, still loading. */
+export function NewCustomerPlaceholder() {
+  return (
+    <>
+      <PageHeader title="Add customer" back={<BackLink href="/customers" to="customers" />} />
+      <FormPlaceholder />
+    </>
+  );
 }
 
 export { FormPlaceholder as CustomerFormPlaceholder };

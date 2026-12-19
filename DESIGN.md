@@ -13,7 +13,7 @@ Direction A ("Refined reference") was chosen. Directions B and C are deleted; th
 
 ### 1. Menu and page headers
 
-No tab bars. The whole menu is one list in `components/shell/nav.ts`. Adding Purchases, Payments or Reports means adding one entry there and creating its routes. The sidebar scrolls if it grows. The phone bar shows the first four sections; a "More" button holds the rest and Log out. Each section can still carry a `subNav` list for later; nothing renders it today.
+No tab bars. The whole menu is one list in `components/shell/nav.ts`. Adding Payments or Reports means adding one entry there and creating its routes. The sidebar scrolls if it grows. The phone bar shows the first four sections; a "More" button holds the rest and Log out. Each section can still carry a `subNav` list for later; nothing renders it today.
 
 - **List pages:** `PageHeader` with the title on the left and actions on the right. The section's primary action (New bill, Add customer, Add item, from `primaryAction` in `nav.ts`) is the rightmost and the only filled button.
 - **Create and edit pages:** a "← Back" link above the title, to the section's list.
@@ -36,7 +36,7 @@ GSTIN and copy name on top, centred TAX INVOICE and firm block, invoice and tran
 
 ## Build progress
 
-All screens are built for real: login and firm picker, app shell, bills list, new bill, bill view and print, customers, items, firm settings. The `/design` mock-ups and their sample data are deleted (they remain in git history).
+All screens are built for real: login and firm picker, app shell, bills list, new bill, bill view and print, purchases, customers, items, firm settings. The `/design` mock-ups and their sample data are deleted (they remain in git history).
 
 ### New bill
 
@@ -45,9 +45,21 @@ All screens are built for real: login and firm picker, app shell, bills list, ne
 - Stock is checked as you type ("Only 20 left of T-101"); the server checks again when saving.
 - After a save or a discard, New bill starts fresh. A draft you only walked away from is kept (Next.js keeps hidden pages), and still asks before it is thrown away.
 
+### Purchases
+
+- "Purchases" sits below Bills in the menu. `/purchases` lists supplier, supplier bill no., date, amount and status, newest first, searchable by supplier name or bill no. A cancelled purchase has the CANCELLED badge and its amount struck through.
+- `/purchases/new` reuses the New bill pieces (`components/bills/new-bill/parts.tsx`, `lib/bill/live-preview.ts`, `TotalsPanel`): same keyboard, same live totals and GST rules. The supplier picker shows only Supplier and Both parties. Items with no stock can be picked, since a purchase adds stock.
+- Each line has a toggle: "Item from list" (an item, whole pieces, stock goes up) or "Raw material" (description, HSN, qty to 3 decimals, unit with suggestions MTR/KG/PCS/DOZ/GROSS/ROLL; no stock). Lines live in `components/purchases/purchase-lines.tsx`; the maths is `previewPurchase` in `lib/bill/calc.ts`.
+- Every line has a GST % dropdown (0, 5, 12, 18, 28, 40%) copied from the supplier's bill. An item line starts at "As per rule (5%)", the garment rule, and sends no rate unless one is picked. A supplier with no GSTIN locks every line at 0% with a note saying why.
+- Shipping cost and transport type are saved for records only: "Not added to GST or total." The totals panel shows shipping under the grand total, outside it.
+- A repeated supplier bill no. (`409 DUPLICATE_SUPPLIER_BILL`) shows the server's message under the Supplier bill no. field.
+- `/purchases/[id]` shows the supplier, bill and transport details, the items, the totals and the shipping line. There is no printed copy: it is the supplier's bill.
+- `/purchases/[id]` shows raw-material lines marked "Raw material", qty to 3 decimals. A missing GSTIN shows "—" everywhere.
+- Cancel purchase is owner-only, with the same reason dialog as bills (`CancelReasonForm`). The dialog mentions stock only when the bill has item lines; a refusal such as `409 INSUFFICIENT_STOCK` ("Cannot cancel: only 40 of BC-101 left, but this bill added 100.") is shown inside the dialog. Cancelling a bill shows its refusals there too now.
+
 ### Customers
 
-- List at `/customers`, Add at `/customers/new`, Edit at `/customers/[id]`. Delete sits at the bottom of Edit, behind "Delete NAME?". It is a soft delete; old bills keep the party's details.
+- List at `/customers`, Add at `/customers/new`, Edit at `/customers/[id]`. "Add supplier" opens `/customers/new?type=supplier` with Supplier picked. All / Customers / Suppliers filters the list ("Both" shows in each); the API has no type filter, so it filters the 50 parties fetched. Delete sits at the bottom of Edit, behind "Delete NAME?". It is a soft delete; old bills keep the party's details.
 - A valid GSTIN sets the state (the State box locks and says so); without a GSTIN the state must be chosen.
 - The API cannot empty a field once it has a value, so emptying one says "PAN cannot be emptied once saved" instead of being silently ignored.
 - The Aadhaar number is never shown back (the API only returns it in stored form). Edit says one is saved and lets you type a new one.

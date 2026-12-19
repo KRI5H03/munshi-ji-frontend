@@ -14,6 +14,11 @@ export function canBeBilled(contact: Contact): boolean {
   return contact.contactType === "customer" || contact.contactType === "both";
 }
 
+/** Only suppliers and "both" can be bought from. */
+export function canBeBoughtFrom(contact: Contact): boolean {
+  return contact.contactType === "supplier" || contact.contactType === "both";
+}
+
 export async function getContact(id: string, signal?: AbortSignal): Promise<Contact> {
   const res = await api<{ contact: Contact }>(`/contacts/${encodeURIComponent(id)}`, { signal });
   return res.contact;

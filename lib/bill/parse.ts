@@ -31,3 +31,20 @@ export function paiseToInput(paise: number): string {
   const rest = paise % 100;
   return rest === 0 ? String(rupees) : `${rupees}.${String(rest).padStart(2, "0")}`;
 }
+
+/**
+ * Qty in thousandths: "45.5" -> 45500, "0.001" -> 1, "12" -> 12000.
+ * Up to 3 decimals; null when not a number like that.
+ */
+export function parseQtyMilli(input: string): number | null {
+  const match = /^(\d{1,7})(?:\.(\d{0,3}))?$/.exec(input.trim().replace(/,/g, ""));
+  if (!match) return null;
+  return Number(match[1]) * 1000 + Number((match[2] ?? "").padEnd(3, "0"));
+}
+
+/** 45500 -> "45.5", 12000 -> "12": a qty in thousandths shown back as typed. */
+export function formatQtyMilli(qtyMilli: number): string {
+  const whole = Math.trunc(qtyMilli / 1000);
+  const rest = qtyMilli % 1000;
+  return rest === 0 ? String(whole) : `${whole}.${String(rest).padStart(3, "0").replace(/0+$/, "")}`;
+}

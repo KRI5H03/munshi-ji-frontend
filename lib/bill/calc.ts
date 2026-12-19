@@ -93,17 +93,31 @@ export function previewBill(
   const { steps, discountTotal } = stackedDiscounts(gross, percentMillis);
   const allocs = apportionDiscount(grosses, discountTotal);
 
-  const lineRates: number[] = [];
-  // Tax is worked out per HSN and rate, as on the bill's tax table, then added up.
-  const groups = new Map<string, { gstRateBp: number; taxable: number }>();
+  const taxed: TaxedLine[] = [];
   for (const [i, line] of lines.entries()) {
     const taxable = grosses[i] - allocs[i];
     const rate = gstRateBp(perPieceCeil(taxable, line.qty), date);
     if (rate === null) return null;
-    lineRates.push(rate);
-    const key = `${line.hsnCode}|${rate}`;
-    const group = groups.get(key) ?? { gstRateBp: rate, taxable: 0 };
-    group.taxable += taxable;
+    taxed.push({ hsnCode: line.hsnCode, gstRateBp: rate, taxable });
+  }
+  return summarise(gross, steps, discountTotal, taxed, interState);
+}
+
+type TaxedLine = { hsnCode: string; gstRateBp: number; taxable: number };
+
+/** Tax per HSN and rate, as on the bill's tax table, then added up and rounded to the rupee. */
+function summarise(
+  gross: number,
+  steps: BillPreview["discounts"],
+  discountTotal: number,
+  taxed: TaxedLine[],
+  interState: boolean,
+): BillPreview {
+  const groups = new Map<string, { gstRateBp: number; taxable: number }>();
+  for (const line of taxed) {
+    const key = `${line.hsnCode}|${line.gstRateBp}`;
+    const group = groups.get(key) ?? { gstRateBp: line.gstRateBp, taxable: 0 };
+    group.taxable += line.taxable;
     groups.set(key, group);
   }
 
@@ -128,5 +142,64 @@ export function previewBill(
   const igst = sum((r) => r.igst);
   const { total, roundOff } = roundToRupee(taxable + cgst + sgst + igst);
 
-  return { gross, discounts: steps, discountTotal, taxable, rates, cgst, sgst, igst, roundOff, grandTotal: total, lineRates };
+  return {
+    gross,
+    discounts: steps,
+    discountTotal,
+    taxable,
+    rates,
+    cgst,
+    sgst,
+    igst,
+    roundOff,
+    grandTotal: total,
+    lineRates: taxed.map((t) => t.gstRateBp),
+  };
+}
+
+// ---- Purchases: item lines and raw-material lines, GST % taken from the supplier's bill ----
+
+/** Line amount for a qty in thousandths: round half-up(qtyMilli x rate / 1000), as the backend. */
+export function purchaseLineGross(qtyMilli: number, rate: number): number {
+  return Number((BigInt(qtyMilli) * BigInt(rate) + BigInt(500)) / BigInt(1000));
+}
+
+export type PurchasePreviewLine = {
+  qtyMilli: number;
+  rate: number;
+  hsnCode: string;
+  isItem: boolean;
+  /** The slab chosen on the line; null on an item line means "as per the garment rule". */
+  gstRateBp: number | null;
+};
+
+/**
+ * A purchase's totals as typed. A supplier with no GSTIN charges no GST, so every line is 0%.
+ * Null when an item line follows the garment rule and no rule covers the date.
+ */
+export function previewPurchase(
+  lines: PurchasePreviewLine[],
+  percentMillis: number[],
+  date: string,
+  interState: boolean,
+  supplierHasGstin: boolean,
+): BillPreview | null {
+  const grosses = lines.map((l) => purchaseLineGross(l.qtyMilli, l.rate));
+  const gross = grosses.reduce((sum, g) => sum + g, 0);
+  const { steps, discountTotal } = stackedDiscounts(gross, percentMillis);
+  const allocs = apportionDiscount(grosses, discountTotal);
+
+  const taxed: TaxedLine[] = [];
+  for (const [i, line] of lines.entries()) {
+    const taxable = grosses[i] - allocs[i];
+    let rate: number | null = 0;
+    if (supplierHasGstin) {
+      rate =
+        line.gstRateBp ??
+        (line.isItem ? gstRateBp(perPieceCeil(taxable, Math.max(1, line.qtyMilli / 1000)), date) : null);
+    }
+    if (rate === null) return null;
+    taxed.push({ hsnCode: line.hsnCode, gstRateBp: rate, taxable });
+  }
+  return summarise(gross, steps, discountTotal, taxed, interState);
 }
