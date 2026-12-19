@@ -29,7 +29,7 @@ import {
   purchaseFieldFor,
   purchaseSchema,
   shippingCostProblem,
-  supplierHasGstin,
+  gstLocked,
   toCreatePurchaseBody,
   type PurchaseFormValues,
   type PurchaseLineKind,
@@ -38,7 +38,7 @@ import { MAX_LINES, discountProblem } from "@/lib/schemas/sale";
 import type { Contact, Item } from "@/lib/types";
 
 export const SHIPPING_NOTE = "Saved for records. Not added to GST or total.";
-export const NO_GSTIN_NOTE = "This supplier has no GSTIN, so they cannot charge GST. Every line is at 0%.";
+export const NO_GSTIN_NOTE = "Supplier has no GSTIN, so every line is at 0% GST.";
 
 function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: () => void }) {
   const router = useRouter();
@@ -129,8 +129,8 @@ function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: (
   // ---- Live preview: the same maths as New bill ----
   const firm = profile.data;
   const interState = Boolean(values.supplier && firm && values.supplier.stateCode !== firm.stateCode);
-  const hasGstin = supplierHasGstin(values.supplier);
-  const { preview, completeLines, lineRate, dateHasNoRule } = livePurchasePreview(values, interState, hasGstin);
+  const locked = gstLocked(values.supplier);
+  const { preview, completeLines, ruleRate, dateHasNoRule } = livePurchasePreview(values, interState, locked);
   const shipping = shippingCostProblem(values.shippingCost) ? null : parseRupees(values.shippingCost);
 
   function chooseSupplier(contact: Contact) {
@@ -196,7 +196,7 @@ function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: (
                     window.setTimeout(() => supplierSearchRef.current?.focus(), 0);
                   }}
                 />
-                {!hasGstin && (
+                {locked && (
                   <p role="status" className="mt-2 font-medium text-amber-800">
                     {NO_GSTIN_NOTE}
                   </p>
@@ -245,10 +245,14 @@ function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: (
           fields={lines.fields}
           lines={values.lines}
           maxLines={MAX_LINES}
-          hasGstin={hasGstin}
+          locked={locked}
           register={register}
           errors={errors}
-          lineRate={lineRate}
+          ruleRate={ruleRate ?? new Map()}
+          onGstChange={(index, value) => {
+            setValue(`lines.${index}.gst`, value, { shouldDirty: true });
+            clearErrors(`lines.${index}.gst`);
+          }}
           onKindChange={changeKind}
           onPickItem={pickItem}
           onRemove={(index) => lines.remove(index)}

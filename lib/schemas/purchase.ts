@@ -34,9 +34,13 @@ export const UNIT_SUGGESTIONS = ["MTR", "KG", "PCS", "DOZ", "GROSS", "ROLL"];
 
 const MAX_QTY_MILLI = 100_000_000; // 1,00,000
 
-/** A blank GSTIN means an unregistered supplier: no GST on the bill. */
-export function supplierHasGstin(supplier: { gstin: string | null } | null): boolean {
-  return Boolean(supplier?.gstin?.trim());
+/**
+ * GST is locked at 0% only when a supplier IS chosen and has no GSTIN (an unregistered
+ * supplier cannot charge GST). With no supplier yet, nothing is locked: item lines follow
+ * the rule and raw-material lines need a rate, as for a registered supplier.
+ */
+export function gstLocked(supplier: { gstin: string | null } | null): boolean {
+  return supplier !== null && !supplier.gstin?.trim();
 }
 
 export function newPurchaseLine(key: string, kind: PurchaseLineKind, item: Item | null = null): PurchaseLineValues {
@@ -79,7 +83,7 @@ export function lineQtyMilli(line: PurchaseLineValues): number | null {
 /** Every problem on one line, keyed by its form field. */
 export function lineProblems(
   line: PurchaseLineValues,
-  hasGstin: boolean,
+  locked: boolean,
 ): Partial<Record<"item" | "description" | "hsnCode" | "unit" | "qty" | "rate" | "gst", string>> {
   const found: Partial<Record<"item" | "description" | "hsnCode" | "unit" | "qty" | "rate" | "gst", string>> = {};
   const add = (field: keyof typeof found, message: string | null) => {
@@ -93,7 +97,7 @@ export function lineProblems(
     add("hsnCode", hsnProblem(line.hsnCode));
     add("qty", freeQtyProblem(line.qty));
     add("unit", unitProblem(line.unit));
-    add("gst", hasGstin && !line.gst ? "Choose the GST %" : null);
+    add("gst", !locked && !line.gst ? "Choose the GST %" : null);
   }
   add("rate", rateProblem(line.rate));
   return found;
@@ -150,9 +154,9 @@ export const purchaseSchema = z
     station: z.string().trim().max(100, "At most 100 characters"),
   })
   .superRefine((bill, ctx) => {
-    const hasGstin = supplierHasGstin(bill.supplier);
+    const locked = gstLocked(bill.supplier);
     bill.lines.forEach((l, index) => {
-      for (const [field, message] of Object.entries(lineProblems(l, hasGstin))) {
+      for (const [field, message] of Object.entries(lineProblems(l, locked))) {
         ctx.addIssue({ code: "custom", path: ["lines", index, field], message });
       }
     });
@@ -161,11 +165,14 @@ export const purchaseSchema = z
     }
   });
 
-/** No GSTIN: every line goes at 0%. An item line left "as per rule" sends no rate. */
-function toLineBody(l: PurchaseLineValues, hasGstin: boolean): PurchaseLineBody {
+/**
+ * Locked (no GSTIN): every line goes at 0%; the server forces 0 anyway. An item line left
+ * "as per rule" sends no rate. Each line's own choice is kept in the form while locked.
+ */
+function toLineBody(l: PurchaseLineValues, locked: boolean): PurchaseLineBody {
   const qtyMilli = lineQtyMilli(l)!;
   const rate = parseRupees(l.rate)!;
-  const gstRateBp = hasGstin ? (l.gst ? Number(l.gst) : undefined) : 0;
+  const gstRateBp = locked ? 0 : l.gst ? Number(l.gst) : undefined;
   if (l.kind === "item") {
     return { kind: "item", itemId: l.item!.id, qtyMilli, rate, ...(gstRateBp === undefined ? {} : { gstRateBp }) };
   }
@@ -187,7 +194,7 @@ export function toCreatePurchaseBody(values: PurchaseFormValues): CreatePurchase
     date: values.date,
     supplierContactId: values.supplier!.id,
     supplierInvoiceNo: values.supplierInvoiceNo.trim().toUpperCase(),
-    lines: values.lines.map((l) => toLineBody(l, supplierHasGstin(values.supplier))),
+    lines: values.lines.map((l) => toLineBody(l, gstLocked(values.supplier))),
     discounts: values.discounts.filter((d) => d.trim()).map((d) => parsePercent(d)!),
     shippingCost: values.shippingCost.trim() ? parseRupees(values.shippingCost)! : 0,
     transportType: text(values.transportType),

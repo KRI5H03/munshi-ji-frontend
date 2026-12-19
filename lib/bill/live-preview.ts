@@ -9,6 +9,8 @@ export type LivePreview = {
   completeLines: number;
   /** GST rate decided for each counted line, by its index in the form. */
   lineRate: Map<number, number | undefined>;
+  /** Purchases: the garment-rule rate of each counted item line, whatever is picked on it. */
+  ruleRate?: Map<number, number | undefined>;
   /** Lines are complete and the date is fine, but no GST rule covers the date. */
   dateHasNoRule: boolean;
 };
@@ -62,17 +64,17 @@ function discountsAsTyped(discounts: string[]): number[] {
 
 /**
  * The totals of New purchase as typed. Each line's GST % comes from its own dropdown; an item line
- * left "as per rule" uses the garment rule. A supplier with no GSTIN puts every line at 0%.
- * Lines with any problem left are not counted.
+ * left "as per rule" uses the garment rule. `locked` (supplier chosen, no GSTIN) puts every line
+ * at 0%. Lines with any problem left are not counted.
  */
 export function livePurchasePreview(
   values: { date: string; lines: PurchaseLineValues[]; discounts: string[] },
   interState: boolean,
-  hasGstin: boolean,
+  locked: boolean,
 ): LivePreview {
   const complete: { index: number; line: PurchasePreviewLine }[] = [];
   values.lines.forEach((l, index) => {
-    if (Object.keys(lineProblems(l, hasGstin)).length > 0) return;
+    if (Object.keys(lineProblems(l, locked)).length > 0) return;
     complete.push({
       index,
       line: {
@@ -85,20 +87,18 @@ export function livePurchasePreview(
     });
   });
   const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(values.date);
-  const preview =
-    complete.length > 0 && dateOk
-      ? previewPurchase(
-          complete.map((c) => c.line),
-          discountsAsTyped(values.discounts),
-          values.date,
-          interState,
-          hasGstin,
-        )
-      : null;
+  const percents = discountsAsTyped(values.discounts);
+  const run = (lines: PurchasePreviewLine[], gstLocked: boolean) =>
+    previewPurchase(lines, percents, values.date, interState, !gstLocked);
+  const ready = complete.length > 0 && dateOk;
+  const preview = ready ? run(complete.map((c) => c.line), locked) : null;
+  // The rule's rate for each item line, so "As per rule (5%)" still shows after another rate is picked.
+  const byRule = ready ? run(complete.map((c) => ({ ...c.line, gstRateBp: c.line.isItem ? null : 0 })), false) : null;
   return {
     preview,
     completeLines: complete.length,
     lineRate: new Map(complete.map((c, i) => [c.index, preview?.lineRates[i]])),
-    dateHasNoRule: complete.length > 0 && dateOk && preview === null,
+    ruleRate: new Map(complete.filter((c) => c.line.isItem).map((c) => [c.index, byRule?.lineRates[complete.indexOf(c)]])),
+    dateHasNoRule: ready && preview === null,
   };
 }

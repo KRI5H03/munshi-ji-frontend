@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { livePurchasePreview } from "@/lib/bill/live-preview";
 import { formatQtyMilli, parseQtyMilli } from "@/lib/bill/parse";
 import {
+  gstLocked,
   newPurchaseLine,
   purchaseFieldFor,
   purchaseSchema,
@@ -31,7 +32,7 @@ const fabric = (over: Partial<PurchaseLineValues> = {}): PurchaseLineValues => (
   ...over,
 });
 const preview = (v: PurchaseFormValues, interState: boolean) =>
-  livePurchasePreview(v, interState, Boolean(v.supplier?.gstin));
+  livePurchasePreview(v, interState, gstLocked(v.supplier));
 
 function values(over: Partial<PurchaseFormValues> = {}): PurchaseFormValues {
   return {

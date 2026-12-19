@@ -66,33 +66,39 @@ function KindToggle({
   );
 }
 
-/** The GST % from the supplier's bill. An item line may follow the garment rule instead. */
+/**
+ * The GST % from the supplier's bill. An item line may follow the garment rule instead.
+ * Always the same controlled select, showing the form's value: locking only disables it and
+ * shows 0%, so the line's own choice is still there when the lock lifts.
+ */
 function GstSelect({
   index,
   line,
   ruleRate,
-  hasGstin,
+  locked,
   error,
-  register,
+  onChange,
 }: {
   index: number;
   line: PurchaseLineValues;
   ruleRate: number | undefined;
-  hasGstin: boolean;
+  locked: boolean;
   error?: string;
-  register: UseFormRegister<PurchaseFormValues>;
+  onChange: (value: string) => void;
 }) {
-  if (!hasGstin) {
-    return (
-      <SelectField label="GST %" aria-label={`GST, line ${index + 1}`} disabled value="0" onChange={() => undefined}>
-        <option value="0">0%</option>
-      </SelectField>
-    );
-  }
   const blank =
     line.kind === "item" ? (ruleRate === undefined ? "As per rule" : `As per rule (${formatBp(ruleRate)})`) : "Choose";
   return (
-    <SelectField label="GST %" aria-label={`GST, line ${index + 1}`} error={error} {...register(`lines.${index}.gst`)}>
+    <SelectField
+      label="GST %"
+      aria-label={`GST, line ${index + 1}`}
+      name={`lines.${index}.gst`}
+      disabled={locked}
+      value={locked ? "0" : line.gst}
+      onChange={(event) => onChange(event.target.value)}
+      hint={locked ? "Supplier has no GSTIN" : undefined}
+      error={locked ? undefined : error}
+    >
       <option value="">{blank}</option>
       {PURCHASE_GST_RATES_BP.map((bp) => (
         <option key={bp} value={String(bp)}>
@@ -108,10 +114,11 @@ export function PurchaseLines({
   fields,
   lines,
   maxLines,
-  hasGstin,
+  locked,
   register,
   errors,
-  lineRate,
+  ruleRate,
+  onGstChange,
   onKindChange,
   onPickItem,
   onRemove,
@@ -124,11 +131,13 @@ export function PurchaseLines({
   /** The lines as typed, same order as `fields`. */
   lines: PurchaseLineValues[];
   maxLines: number;
-  hasGstin: boolean;
+  /** Supplier chosen and without GSTIN: every line shows 0%, disabled. */
+  locked: boolean;
   register: UseFormRegister<PurchaseFormValues>;
   errors: FieldErrors<PurchaseFormValues>;
-  /** GST rate the live total used for each counted line. */
-  lineRate: Map<number, number | undefined>;
+  /** The garment-rule rate of each counted item line, for "As per rule (5%)". */
+  ruleRate: Map<number, number | undefined>;
+  onGstChange: (index: number, value: string) => void;
   onKindChange: (index: number, kind: PurchaseLineKind) => void;
   onPickItem: (index: number, item: Item | null) => void;
   onRemove: (index: number) => void;
@@ -153,7 +162,6 @@ export function PurchaseLines({
           const qtyMilli = lineQtyMilli(line);
           const rate = parseRupees(line.rate);
           const amount = qtyMilli !== null && rate !== null ? purchaseLineGross(qtyMilli, rate) : null;
-          const usedRate = lineRate.get(index);
           const isItem = line.kind === "item";
           return (
             <li key={field.id} className="grid gap-4 border-b border-border px-4 py-5 @2xl:px-6">
@@ -269,10 +277,10 @@ export function PurchaseLines({
                 <GstSelect
                   index={index}
                   line={line}
-                  ruleRate={isItem && !line.gst ? usedRate : undefined}
-                  hasGstin={hasGstin}
+                  ruleRate={isItem ? ruleRate.get(index) : undefined}
+                  locked={locked}
                   error={lineErrors?.gst?.message}
-                  register={register}
+                  onChange={(value) => onGstChange(index, value)}
                 />
                 <div className="col-span-2 text-right @2xl:col-span-1 @2xl:pt-9">
                   <p className="num text-lg font-bold">
