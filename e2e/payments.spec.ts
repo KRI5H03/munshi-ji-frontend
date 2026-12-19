@@ -4,8 +4,15 @@ import { addRawLine, chooseSupplier, savePurchase } from "./pages";
 import { runs } from "./repeat";
 
 type Bill = { id: string; date: string; billNo: string; total: number; paid: number; due: number; state: string; paymentId: string | null };
-type Side = { owed: number; surplus: number; oldestUnpaidDate: string | null; overdue: boolean; bills: Bill[]; statement: { balance: number }[]; payments: { id: string; receiptNo: string | null; status: string }[] };
+type Summary = { owed: number; surplus: number; oldestUnpaidDate: string | null; overdue: boolean };
+type Side = Summary & { bills: Bill[]; statement: { balance: number }[]; payments: { id: string; receiptNo: string | null; status: string }[] };
 type Account = { asCustomer: Side | null; asSupplier: Side | null };
+type AccountPage = {
+  asCustomer: Summary | null;
+  asSupplier: Summary | null;
+  list: { rows: unknown[]; total: number };
+  payments: Side["payments"];
+};
 type Invoice = { id: string; grandTotal: number; date: string; invoiceNo: string; supplierInvoiceNo: string };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -20,8 +27,20 @@ async function openParty(page: Page, c: Contact) {
   await expect(page.getByRole("heading", { name: c.name, level: 1 })).toBeVisible();
 }
 
-async function account(api: Api, id: string) {
-  return api.get<Account>(`/contacts/${id}/account?order=oldest`);
+/** What the server saved, both sides: summary, every bill (oldest first), the whole statement and its payments. */
+async function account(api: Api, id: string): Promise<Account> {
+  const base = `/contacts/${id}/account?sort=oldest&pageSize=100`;
+  const first = await api.get<AccountPage>(base);
+  const side = async (which: "customer" | "supplier"): Promise<Side | null> => {
+    const summary = which === "customer" ? first.asCustomer : first.asSupplier;
+    if (!summary) return null;
+    const [bills, st] = await Promise.all([
+      api.get<AccountPage>(`${base}&tab=${which === "customer" ? "sales" : "purchases"}`),
+      api.get<AccountPage>(`${base}&tab=statement&side=${which}&all=1`),
+    ]);
+    return { ...summary, bills: bills.list.rows as Bill[], statement: st.list.rows as Side["statement"], payments: st.payments }; // newest first
+  };
+  return { asCustomer: await side("customer"), asSupplier: await side("supplier") };
 }
 
 /** Every bill row on screen shows the saved state. */
@@ -147,6 +166,9 @@ for (const i of runs) {
         lines: [{ kind: "free", description: "Thread", hsnCode: "5204", qtyMilli: 2_000 + i * 125, unit: "KG", rate: 30_000 + i * 900, gstRateBp: 1200 }],
       });
       await openParty(page, supplier);
+      // A "both" party opens on Sales bills; its purchases are one tab over.
+      await page.getByRole("tab", { name: "Purchases" }).click();
+      await expect(page.getByRole("tab", { name: "Purchases" })).toHaveAttribute("aria-selected", "true");
       await expect.poll(async () => paise(await page.getByTestId("supplier-owed").textContent())).toBe(unpaid.grandTotal);
       await expect(page.getByTestId("supplier-oldest-unpaid")).toHaveText(shortDate("2026-11-01"));
       await page.getByRole("button", { name: `Mark bill ${unpaid.supplierInvoiceNo} as paid` }).click();
@@ -170,7 +192,9 @@ for (const i of runs) {
       expect(saved.owed).toBe(0);
       expect(saved.bills.every((b) => b.state === "paid")).toBe(true);
       await expectBillStates(page, saved);
-      if (i % 2) await expect(page.getByRole("heading", { name: "As customer" })).toBeVisible(); // "both": two sections
+      // "both": both cards, all three tabs; a plain supplier only "You owe", no Sales bills.
+      await expect(page.getByTestId("customer-owed")).toHaveCount(i % 2);
+      await expect(page.getByRole("tab")).toHaveText(i % 2 ? ["Sales bills", "Purchases", "Statement"] : ["Purchases", "Statement"]);
 
       // 3) Owner cancels the payment on the purchase page: Not paid again, Cancel purchase comes back.
       await page.goto(`/purchases/${unpaid.id}`);
