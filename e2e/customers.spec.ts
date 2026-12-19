@@ -4,7 +4,7 @@ import { runs } from "./repeat";
 
 for (const i of runs) {
   test.describe(`customers filter #${i + 1}`, () => {
-    test("All / Customers / Suppliers, with Both in each", async ({ page }) => {
+    test("All / Customers / Suppliers, with Both in each; columns name, city, owed", async ({ page }) => {
       const api = new Api();
       const t = tag(`CF${i}`);
       // A different mix each run.
@@ -30,11 +30,11 @@ for (const i of runs) {
       await expect(rows).toHaveCount(mix.customer + mix.both);
       await show.getByRole("radio", { name: "Suppliers" }).click();
       await expect(rows).toHaveCount(mix.supplier + mix.both);
-      // A party with no GSTIN shows a dash in the GSTIN column (3rd), not "None".
+      // The list is just name, city, owed. New parties owe nothing: a dash.
       await show.getByRole("radio", { name: "All" }).click();
-      const gstinCells = await rows.locator("td:nth-child(3)").allTextContents();
-      expect(gstinCells.filter((c) => c.trim() === "—")).toHaveLength(gstinCells.filter((c) => !/^\d{2}[A-Z]/.test(c.trim())).length);
-      expect(gstinCells.some((c) => c.includes("None"))).toBe(false);
+      await expect(page.locator("table thead th")).toHaveText(["Name", "City", "Owed"]);
+      const owedCells = await rows.locator("td:nth-child(3)").allTextContents();
+      expect(owedCells.every((c) => c.trim() === "—")).toBe(true);
     });
   });
 }

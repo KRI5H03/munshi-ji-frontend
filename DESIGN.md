@@ -59,11 +59,22 @@ All screens are built for real: login and firm picker, app shell, bills list, ne
 
 ### Customers
 
-- List at `/customers`, Add at `/customers/new`, Edit at `/customers/[id]`. "Add supplier" opens `/customers/new?type=supplier` with Supplier picked. All / Customers / Suppliers filters the list ("Both" shows in each); the API has no type filter, so it filters the 50 parties fetched. Delete sits at the bottom of Edit, behind "Delete NAME?". It is a soft delete; old bills keep the party's details.
+- List at `/customers`, Add at `/customers/new`, the party page at `/customers/[id]`, Edit at `/customers/[id]/edit`. "Add supplier" opens `/customers/new?type=supplier` with Supplier picked. All / Customers / Suppliers filters the list ("Both" shows in each); the API has no type filter, so it filters the 50 parties fetched. Delete sits at the bottom of Edit, behind "Delete NAME?". It is a soft delete; old bills keep the party's details.
 - A valid GSTIN sets the state (the State box locks and says so); without a GSTIN the state must be chosen.
 - The API cannot empty a field once it has a value, so emptying one says "PAN cannot be emptied once saved" instead of being silently ignored.
 - The Aadhaar number is never shown back (the API only returns it in stored form). Edit says one is saved and lets you type a new one.
 - Edit sends only the fields that changed.
+- The list shows only name (a link to the party page), city and owed. Owed is the customer's dues (red when the oldest unpaid bill is over 60 days old, customers only), "Advance ₹X" for a surplus, "We owe ₹X" for a supplier, and a dash when nothing is due. It comes from `GET /contacts?withDues=1`.
+
+### Party page and payments
+
+- `/customers/[id]`: Edit top left, the name, then under it what they owe (or the advance), last payment (date + amount) and oldest unpaid date. A "both" party gets two separate sections, As customer and As supplier.
+- Bills tab (default): their sale bills (customers) or purchases (suppliers) with date, bill no. (opens the bill), amount and Paid / Part-paid (₹X due) / Unpaid / Cancelled (greyed, struck through). Newest first / Oldest first.
+- Statement tab: date, particulars, debit, credit, running balance with Dr/Cr, totals, Print (prints that statement alone). A cancelled bill or payment shows its original line and its cancel line, like Busy.
+- Everything comes from `GET /contacts/:id/account`; the server works out FIFO, owed and status each time, and nothing is stored.
+- Receive payment (customers): amount, kasar (optional), date (today, no future), mode, note. The box under the fields shows which bills it clears, oldest first (`lib/payments.ts`), and any advance.
+- Mark as paid (suppliers): on each unpaid purchase on the party page and on `/purchases/[id]`, with date and mode, for the whole bill. New purchase has Paid / Not paid; Paid asks for the mode and pays on the bill date.
+- Cancel payment is owner-only, with a reason: from the payment's statement line, or on the purchase page. A paid purchase hides Cancel purchase and says to cancel the payment first.
 
 ### Bill view and print
 
