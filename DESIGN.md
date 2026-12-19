@@ -68,7 +68,7 @@ All screens are built for real: login and firm picker, app shell, bills list, ne
 
 ### Party page and payments
 
-- `/customers/[id]`: Edit top left, the name, then under it what they owe (or the advance), last payment (date + amount) and oldest unpaid date. A "both" party gets two separate sections, As customer and As supplier.
+- `/customers/[id]`: one row at the top with ← Back on the left and Edit at the right end; below it the name, then under it what they owe (or the advance), last payment (date + amount) and oldest unpaid date. A "both" party gets two separate sections, As customer and As supplier.
 - Bills tab (default): their sale bills (customers) or purchases (suppliers) with date, bill no. (opens the bill), amount and Paid / Part-paid (₹X due) / Unpaid / Cancelled (greyed, struck through). Newest first / Oldest first.
 - Statement tab: date, particulars, debit, credit, running balance with Dr/Cr, totals, Print (prints that statement alone). A cancelled bill or payment shows its original line and its cancel line, like Busy.
 - Everything comes from `GET /contacts/:id/account`; the server works out FIFO, owed and status each time, and nothing is stored.
