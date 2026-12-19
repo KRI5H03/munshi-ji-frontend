@@ -76,7 +76,7 @@ function StateBadge({ bill }: { bill: AccountBill }) {
   return (
     <span className={cn("inline-flex items-center rounded-md border px-2 text-sm font-semibold", STATE_CLS[bill.state])}>
       {STATE_LABEL[bill.state]}
-      {bill.state === "part_paid" && <span className="num ml-1 font-normal">, {formatRupees(bill.due)} due</span>}
+      {bill.state === "part_paid" && <span className="num font-normal">, {formatRupees(bill.due)} due</span>}
     </span>
   );
 }
