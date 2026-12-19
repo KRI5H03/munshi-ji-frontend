@@ -75,6 +75,8 @@ for (const i of runs) {
       });
       const receipt = await raw(api, "POST", "/payments/receive", { contactId: c.id, date: bad, amount: 100, mode: "cash" });
       for (const r of [sale, purchase, receipt]) expect([r.status, r.code]).toEqual([400, "VALIDATION_FAILED"]);
+      // Bills today (GET /sales/day) uses the same real-date rule.
+      expect((await raw(api, "GET", `/sales/day?date=${bad}`)).code).toBe("INVALID_DATE");
       // Nothing was saved: the party is still unused.
       expect((await api.get<{ usage: { inUse: boolean } }>(`/contacts/${c.id}`)).usage.inUse).toBe(false);
     });
