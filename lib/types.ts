@@ -339,4 +339,14 @@ export type Dues = {
   supplierOwed: number;
 };
 
+/** GET /api/contacts/:id `usage`: active bills and payments. A party in use cannot be deleted. */
+export type ContactUsage = {
+  saleBills: number;
+  purchaseBills: number;
+  payments: number;
+  owesYou: number;
+  youOwe: number;
+  inUse: boolean;
+};
+
 export type ContactWithDues = Contact & { dues: Dues };

@@ -1,5 +1,6 @@
 import { api } from "@/lib/api/client";
-import type { Contact, ContactType } from "@/lib/types";
+import { formatRupees } from "@/lib/money";
+import type { Contact, ContactType, ContactUsage } from "@/lib/types";
 
 /** For the party pickers: the first 50 parties A to Z that match `search` (name or city). */
 export async function listContacts(search: string, signal?: AbortSignal): Promise<Contact[]> {
@@ -45,7 +46,23 @@ export async function updateContact(id: string, body: Partial<ContactBody>): Pro
   return res.contact;
 }
 
-/** Soft delete: old bills keep their copy of the party's details. */
+/** GET /api/contacts/:id, the usage part: is the party on any active bill or payment? */
+export async function getContactUsage(id: string, signal?: AbortSignal): Promise<ContactUsage> {
+  const res = await api<{ usage: ContactUsage }>(`/contacts/${encodeURIComponent(id)}`, { signal });
+  return res.usage;
+}
+
+/** "has 12 bills and owes ₹52,920": the same words the server uses when it refuses a delete. */
+export function usageText(u: ContactUsage): string {
+  const n = (k: number, one: string) => `${k} ${one}${k === 1 ? "" : "s"}`;
+  const rs = (p: number) => formatRupees(p).replace(/\.00$/, "");
+  const bills = u.saleBills + u.purchaseBills;
+  const has = [bills > 0 ? n(bills, "bill") : "", u.payments > 0 ? n(u.payments, "payment") : ""].filter(Boolean);
+  const parts = [`has ${has.join(" and ")}`, u.owesYou > 0 ? `owes ${rs(u.owesYou)}` : "", u.youOwe > 0 ? `you owe them ${rs(u.youOwe)}` : ""].filter(Boolean);
+  return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+
+/** Soft delete: old bills keep their copy of the party's details. Refused (409 CONTACT_IN_USE) while in use. */
 export function deleteContact(id: string): Promise<void> {
   return api<void>(`/contacts/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
