@@ -90,3 +90,22 @@
     break-after: auto;
   }
 }
+
+/* Party page: Statement tab prints alone (the open statement card only). */
+.print-only {
+  display: none;
+}
+@media print {
+  .print-only {
+    display: block !important;
+  }
+  body:has(.print-area) .party-card:not(.print-area) {
+    display: none !important;
+  }
+  .print-area {
+    border: 0 !important;
+    padding: 0 !important;
+    font-size: 10.5pt;
+    color: #000;
+  }
+}

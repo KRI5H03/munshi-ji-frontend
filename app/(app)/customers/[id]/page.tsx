@@ -1,18 +1,13 @@
 import { Suspense } from "react";
-import { CustomerFormPlaceholder, EditCustomer } from "@/components/customers/customer-screens";
-import { BackLink } from "@/components/shell/back-link";
-import { PageHeader } from "@/components/ui/kit";
+import { PartyPage } from "@/components/customers/party-page";
 
-export const metadata = { title: "Edit customer — Munshi Ji" };
+export const metadata = { title: "Party — Munshi Ji" };
 
-// After saving: back to /customers with a "Saved" toast. Delete is at the bottom of the form.
-export default function EditCustomerPage() {
+// Owed, last payment and oldest unpaid under the name; Bills and Statement tabs; Receive payment / Mark as paid.
+export default function CustomerPage() {
   return (
-    <>
-      <PageHeader title="Edit customer" back={<BackLink href="/customers" to="customers" />} />
-      <Suspense fallback={<CustomerFormPlaceholder />}>
-        <EditCustomer />
-      </Suspense>
-    </>
+    <Suspense>
+      <PartyPage />
+    </Suspense>
   );
 }

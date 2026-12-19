@@ -42,6 +42,8 @@ function values(over: Partial<PurchaseFormValues> = {}): PurchaseFormValues {
     lines: [itemLine()],
     discounts: ["", ""],
     shippingCost: "",
+    paid: "no",
+    payMode: "",
     transportType: "",
     grRrNo: "",
     transport: "",
@@ -248,5 +250,21 @@ describe("customers page filter", () => {
     expect(shown("all")).toEqual(["customer", "supplier", "both"]);
     expect(shown("customers")).toEqual(["customer", "both"]);
     expect(shown("suppliers")).toEqual(["supplier", "both"]);
+  });
+});
+
+describe("Paid / Not paid on a new purchase", () => {
+  it("Not paid sends no payment", () => {
+    expect(toCreatePurchaseBody(values()).paid).toBeUndefined();
+  });
+  it("Paid needs a mode, then sends it", () => {
+    const r = purchaseSchema.safeParse(values({ paid: "yes" }));
+    expect(r.success).toBe(false);
+    expect(r.error?.issues.map((i) => i.path.join("."))).toContain("payMode");
+    expect(toCreatePurchaseBody(values({ paid: "yes", payMode: "upi" })).paid).toEqual({ mode: "upi" });
+  });
+  it("a paid bill cannot be dated in the future", () => {
+    const r = purchaseSchema.safeParse(values({ paid: "yes", payMode: "cash", date: "2099-01-01" }));
+    expect(r.error?.issues.map((i) => i.path.join("."))).toContain("date");
   });
 });
