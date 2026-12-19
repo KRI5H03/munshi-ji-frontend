@@ -32,7 +32,7 @@ export function ContactOption({ contact }: { contact: Contact }) {
   );
 }
 
-function ItemOption({ item }: { item: Item }) {
+export function ItemOption({ item }: { item: Item }) {
   const level = stockLevel(item.stockQty);
   const out = level === "out";
   const low = level === "low";

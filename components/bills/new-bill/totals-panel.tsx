@@ -26,6 +26,8 @@ export function TotalsPanel({
   saveLabel = "Save bill",
   note = "Saving gives the bill its number and opens it for printing. The saved bill shows the final figures.",
   afterTotal,
+  emptyText,
+  incompleteText,
 }: {
   preview: BillPreview | null;
   interState: boolean;
@@ -40,6 +42,10 @@ export function TotalsPanel({
   note?: string;
   /** Shown under the grand total, like a purchase's shipping cost (which is not part of it). */
   afterTotal?: React.ReactNode;
+  /** Replaces "Enter pieces and rate…" / "Add an item…" when there is no total yet. */
+  emptyText?: string;
+  /** Replaces the "n items have no pieces or rate yet" warning. */
+  incompleteText?: (count: number) => string;
 }) {
   return (
     <Card className="xl:sticky xl:top-6" aria-labelledby="bill-total-title">
@@ -79,8 +85,14 @@ export function TotalsPanel({
           {afterTotal}
           {incompleteLines > 0 && (
             <p className="mt-3 font-medium text-amber-800">
-              {incompleteLines === 1 ? "1 item has" : `${incompleteLines} items have`} no pieces or rate yet and
-              {incompleteLines === 1 ? " is" : " are"} not counted.
+              {incompleteText ? (
+                incompleteText(incompleteLines)
+              ) : (
+                <>
+                  {incompleteLines === 1 ? "1 item has" : `${incompleteLines} items have`} no pieces or rate yet and
+                  {incompleteLines === 1 ? " is" : " are"} not counted.
+                </>
+              )}
             </p>
           )}
         </>
@@ -88,9 +100,8 @@ export function TotalsPanel({
         <p className="mt-3 text-lg text-muted-foreground">
           {dateHasNoRule
             ? "There is no GST rule for this date. Check the bill date."
-            : hasLines
-              ? "Enter pieces and rate to see the total."
-              : "Add an item to see the total."}
+            : (emptyText ??
+              (hasLines ? "Enter pieces and rate to see the total." : "Add an item to see the total."))}
         </p>
       )}
 

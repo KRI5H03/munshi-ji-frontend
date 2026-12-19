@@ -7,15 +7,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 import { useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
 import { toast } from "sonner";
-import {
-  ChosenParty,
-  ContactOption,
-  ItemLines,
-  moveToNextField,
-  newLineKey,
-  useSaveShortcut,
-} from "@/components/bills/new-bill/parts";
+import { ChosenParty, ContactOption, moveToNextField, newLineKey, useSaveShortcut } from "@/components/bills/new-bill/parts";
 import { TotalsPanel } from "@/components/bills/new-bill/totals-panel";
+import { PurchaseLines } from "@/components/purchases/purchase-lines";
 import { useUnsavedChanges } from "@/components/shell/navigation-guard";
 import { Card, Field } from "@/components/ui/kit";
 import { SearchSelect } from "@/components/ui/search-select";
@@ -26,21 +20,25 @@ import { errorMessage, isApiError } from "@/lib/api/client";
 import { canBeBoughtFrom, listContacts } from "@/lib/api/contacts";
 import { applyFieldErrors } from "@/lib/api/form-errors";
 import { createPurchase } from "@/lib/api/purchases";
-import { livePreview } from "@/lib/bill/live-preview";
+import { livePurchasePreview } from "@/lib/bill/live-preview";
 import { parseRupees } from "@/lib/bill/parse";
 import { formatRupees, todayIso } from "@/lib/money";
 import { keys } from "@/lib/query";
 import {
+  newPurchaseLine,
   purchaseFieldFor,
   purchaseSchema,
   shippingCostProblem,
+  supplierHasGstin,
   toCreatePurchaseBody,
   type PurchaseFormValues,
+  type PurchaseLineKind,
 } from "@/lib/schemas/purchase";
 import { MAX_LINES, discountProblem } from "@/lib/schemas/sale";
 import type { Contact, Item } from "@/lib/types";
 
 export const SHIPPING_NOTE = "Saved for records. Not added to GST or total.";
+export const NO_GSTIN_NOTE = "This supplier has no GSTIN, so they cannot charge GST. Every line is at 0%.";
 
 function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: () => void }) {
   const router = useRouter();
@@ -131,7 +129,8 @@ function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: (
   // ---- Live preview: the same maths as New bill ----
   const firm = profile.data;
   const interState = Boolean(values.supplier && firm && values.supplier.stateCode !== firm.stateCode);
-  const { preview, completeLines, lineRate, dateHasNoRule } = livePreview(values, interState);
+  const hasGstin = supplierHasGstin(values.supplier);
+  const { preview, completeLines, lineRate, dateHasNoRule } = livePurchasePreview(values, interState, hasGstin);
   const shipping = shippingCostProblem(values.shippingCost) ? null : parseRupees(values.shippingCost);
 
   function chooseSupplier(contact: Contact) {
@@ -144,7 +143,27 @@ function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: (
   function addItem(item: Item) {
     if (lines.fields.length >= MAX_LINES) return;
     clearErrors("lines");
-    lines.append({ key: newLineKey(), item, qty: "", rate: "" }, { focusName: `lines.${lines.fields.length}.qty` });
+    lines.append(newPurchaseLine(newLineKey(), "item", item), { focusName: `lines.${lines.fields.length}.qty` });
+  }
+
+  function addRawMaterial() {
+    if (lines.fields.length >= MAX_LINES) return;
+    clearErrors("lines");
+    lines.append(newPurchaseLine(newLineKey(), "free"), { focusName: `lines.${lines.fields.length}.description` });
+  }
+
+  /** Switching keeps qty and rate; the GST % goes back to blank, since a rule applies only to items. */
+  function changeKind(index: number, kind: PurchaseLineKind) {
+    setValue(`lines.${index}.kind`, kind, { shouldDirty: true });
+    setValue(`lines.${index}.gst`, "", { shouldDirty: true });
+    clearErrors(`lines.${index}`);
+    if (kind === "free") window.setTimeout(() => form.setFocus(`lines.${index}.description`), 0);
+  }
+
+  function pickItem(index: number, item: Item | null) {
+    setValue(`lines.${index}.item`, item, { shouldDirty: true });
+    clearErrors(`lines.${index}.item`);
+    if (item) window.setTimeout(() => form.setFocus(`lines.${index}.qty`), 0);
   }
 
   return (
@@ -177,6 +196,11 @@ function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: (
                     window.setTimeout(() => supplierSearchRef.current?.focus(), 0);
                   }}
                 />
+                {!hasGstin && (
+                  <p role="status" className="mt-2 font-medium text-amber-800">
+                    {NO_GSTIN_NOTE}
+                  </p>
+                )}
                 {errors.supplier?.message && (
                   <p className="mt-2 font-medium text-destructive">{errors.supplier.message}</p>
                 )}
@@ -216,22 +240,20 @@ function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: (
           </div>
         </Card>
 
-        <ItemLines
+        <PurchaseLines
           firmId={firmId}
           fields={lines.fields}
           lines={values.lines}
           maxLines={MAX_LINES}
-          registerLine={(index, field) => register(`lines.${index}.${field}`)}
-          lineErrors={(index) => ({
-            qty: errors.lines?.[index]?.qty?.message,
-            rate: errors.lines?.[index]?.rate?.message,
-          })}
-          lineGst={(index) => lineRate.get(index)}
+          hasGstin={hasGstin}
+          register={register}
+          errors={errors}
+          lineRate={lineRate}
+          onKindChange={changeKind}
+          onPickItem={pickItem}
           onRemove={(index) => lines.remove(index)}
-          onAdd={addItem}
-          addError={errors.lines?.message ?? errors.lines?.root?.message}
-          canPickOutOfStock
-          removeLabel={(item) => `Remove ${item.description} from the purchase`}
+          onAddItem={addItem}
+          onAddRawMaterial={addRawMaterial}
         />
 
         <Card>
@@ -313,7 +335,9 @@ function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: (
         saving={save.isPending || saved}
         shortcut={isMac ? "⌘S" : "Ctrl+S"}
         saveLabel="Save purchase"
-        note="Saving adds the pieces to stock and opens the purchase. The saved purchase shows the final figures."
+        emptyText={lines.fields.length ? "Fill in qty, rate and GST % to see the total." : "Add an item or raw material to see the total."}
+        incompleteText={(n) => `${n === 1 ? "1 line is" : `${n} lines are`} not complete yet and not counted.`}
+        note="Saving adds item pieces to stock (raw material is not stocked) and opens the purchase. The saved purchase shows the final figures."
         afterTotal={
           shipping ? (
             <p className="mt-3 flex items-baseline justify-between gap-4 border-t border-border pt-3 text-muted-foreground">
