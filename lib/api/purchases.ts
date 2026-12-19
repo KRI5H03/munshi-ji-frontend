@@ -1,5 +1,5 @@
 import { api } from "@/lib/api/client";
-import type { PurchaseDetail, PurchaseInvoice, PurchaseRow } from "@/lib/types";
+import type { PurchaseDetail, PurchaseInvoice, PurchaseRow, PaymentMode } from "@/lib/types";
 
 /** GET /api/purchases: newest first, at most 100. `search` matches supplier name or supplier bill no. */
 export async function listPurchases(search: string, signal?: AbortSignal): Promise<PurchaseRow[]> {
@@ -46,6 +46,8 @@ export type CreatePurchaseBody = {
   transport?: string;
   vehicleNo?: string;
   station?: string;
+  /** "Paid" on the form: paid in full on the bill date. Left out = not paid. */
+  paid?: { mode: PaymentMode };
 };
 
 /** Saves the purchase: stock goes up and the supplier's account gets a credit. */
