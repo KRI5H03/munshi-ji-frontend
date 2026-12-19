@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { BackToParty, CustomerFormPlaceholder, EditCustomer } from "@/components/customers/customer-screens";
+import { BackToParty } from "@/components/customers/back-to-party";
+import { CustomerFormPlaceholder, EditCustomer } from "@/components/customers/customer-screens";
 import { BackLink } from "@/components/shell/back-link";
 import { PageHeader } from "@/components/ui/kit";
 
