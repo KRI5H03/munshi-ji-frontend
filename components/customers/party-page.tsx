@@ -336,6 +336,21 @@ function SideSection({
   );
 }
 
+/** One row at the top: "← Back" on the left, Edit at the right end (once the party is loaded). */
+function TopRow({ contact }: { contact?: Contact }) {
+  return (
+    <div className="no-print mb-3 flex items-center justify-between gap-3">
+      <BackLink href="/customers" to="customers" />
+      {contact && (
+        <GuardedLink href={`/customers/${contact.id}/edit`} className={btnOutline} aria-label={`Edit ${contact.name}`}>
+          <Pencil className="size-5" aria-hidden />
+          Edit
+        </GuardedLink>
+      )}
+    </div>
+  );
+}
+
 function PartyLoaded({ firmId, id }: { firmId: string; id: string }) {
   const isOwner = currentBusiness(useSession())?.role === "owner";
   const [order, setOrder] = useState<Order>("newest");
@@ -348,30 +363,40 @@ function PartyLoaded({ firmId, id }: { firmId: string; id: string }) {
     const e = account.error;
     if (isApiError(e) && (e.status === 404 || e.code === "INVALID_ID")) {
       return (
-        <Card className="flex max-w-2xl flex-col items-start gap-4">
+        <>
+          <TopRow />
+          <Card className="flex max-w-2xl flex-col items-start gap-4">
           <p className="text-xl font-bold">This party was not found</p>
           <p className="text-muted-foreground">It may have been deleted, or the link is wrong.</p>
           <Link href="/customers" className={btnOutline}>
             Go to customers
           </Link>
-        </Card>
+          </Card>
+        </>
       );
     }
-    return <ListError what="This party" error={e} onRetry={() => account.refetch()} />;
+    return (
+      <>
+        <TopRow />
+        <ListError what="This party" error={e} onRetry={() => account.refetch()} />
+      </>
+    );
   }
-  if (!account.data) return <Placeholder />;
+  if (!account.data) {
+    return (
+      <>
+        <TopRow />
+        <Placeholder />
+      </>
+    );
+  }
   const a = account.data;
   const c = a.contact;
   const oldestFirst = (s: AccountSide | null) => (s ? (order === "oldest" ? s.bills : [...s.bills].reverse()) : []);
   return (
     <div className="grid gap-6">
       <div className="no-print">
-        <div className="mb-3 flex flex-wrap items-center gap-3">
-          <GuardedLink href={`/customers/${c.id}/edit`} className={btnOutline} aria-label={`Edit ${c.name}`}>
-            <Pencil className="size-5" aria-hidden />
-            Edit
-          </GuardedLink>
-        </div>
+        <TopRow contact={c} />
         <h1 className="text-3xl font-bold tracking-tight">{c.name}</h1>
         <p className="mt-1 text-lg text-muted-foreground">
           {c.city}
@@ -395,10 +420,14 @@ export function PartyPage() {
   const { id } = useParams<{ id: string }>();
   return (
     <>
-      <div className="no-print mb-3">
-        <BackLink href="/customers" to="customers" />
-      </div>
-      {firmId ? <PartyLoaded key={firmId} firmId={firmId} id={id} /> : <Placeholder />}
+      {firmId ? (
+        <PartyLoaded key={firmId} firmId={firmId} id={id} />
+      ) : (
+        <>
+          <TopRow />
+          <Placeholder />
+        </>
+      )}
     </>
   );
 }
