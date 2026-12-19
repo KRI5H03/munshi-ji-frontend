@@ -229,7 +229,7 @@ export function PurchaseLines({
               <div
                 className={cn(
                   "grid grid-cols-2 items-start gap-4",
-                  isItem ? "@2xl:grid-cols-[8rem_9rem_10rem_minmax(0,1fr)]" : "@2xl:grid-cols-[8rem_7rem_9rem_10rem_minmax(0,1fr)]",
+                  isItem ? "@2xl:grid-cols-[8rem_9rem_13rem_minmax(0,1fr)]" : "@2xl:grid-cols-[8rem_7rem_9rem_13rem_minmax(0,1fr)]",
                 )}
               >
                 <Field
