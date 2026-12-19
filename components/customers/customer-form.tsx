@@ -77,9 +77,11 @@ export function CustomerForm({
       setDone(true);
       onFinished();
       void queryClient.invalidateQueries({ queryKey: keys.contactLists(firmId) });
+      void queryClient.invalidateQueries({ queryKey: keys.accounts(firmId) });
       queryClient.setQueryData(keys.contact(firmId, contact.id), contact);
       toast.success("Saved");
-      router.push("/customers");
+      // Edit goes back to the party page it came from; Add goes to the list.
+      router.push(saved ? `/customers/${contact.id}` : "/customers");
     },
     onError: (error) => {
       if (applyFieldErrors(error, setError, CONTACT_FIELDS)) return;

@@ -63,7 +63,7 @@ All screens are built for real: login and firm picker, app shell, bills list, ne
 - A valid GSTIN sets the state (the State box locks and says so); without a GSTIN the state must be chosen.
 - The API cannot empty a field once it has a value, so emptying one says "PAN cannot be emptied once saved" instead of being silently ignored.
 - The Aadhaar number is never shown back (the API only returns it in stored form). Edit says one is saved and lets you type a new one.
-- Edit sends only the fields that changed.
+- Edit sends only the fields that changed. After saving, Edit goes back to the party page; Add goes to the list.
 - The list shows only name (a link to the party page), city and owed. Owed is the customer's dues (red when the oldest unpaid bill is over 60 days old, customers only), "Advance ₹X" for a surplus, "We owe ₹X" for a supplier, and a dash when nothing is due. It comes from `GET /contacts?withDues=1`.
 
 ### Party page and payments
@@ -73,7 +73,7 @@ All screens are built for real: login and firm picker, app shell, bills list, ne
 - Statement tab: date, particulars, debit, credit, running balance with Dr/Cr, totals, Print (prints that statement alone). A cancelled bill or payment shows its original line and its cancel line, like Busy.
 - Everything comes from `GET /contacts/:id/account`; the server works out FIFO, owed and status each time, and nothing is stored.
 - Receive payment (customers): amount, kasar (optional), date (today, no future), mode, note. The box under the fields shows which bills it clears, oldest first (`lib/payments.ts`), and any advance.
-- Mark as paid (suppliers): on each unpaid purchase on the party page and on `/purchases/[id]`, with date and mode, for the whole bill. New purchase has Paid / Not paid; Paid asks for the mode and pays on the bill date.
+- Mark as paid (suppliers): on each unpaid purchase on the party page and on `/purchases/[id]`, with date (not before the bill date, not in the future) and mode, for the whole bill. New purchase has Paid / Not paid; Paid asks for the mode and pays on the bill date.
 - Cancel payment is owner-only, with a reason: from the payment's statement line, or on the purchase page. A paid purchase hides Cancel purchase and says to cancel the payment first.
 
 ### Bill view and print

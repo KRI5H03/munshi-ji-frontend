@@ -158,7 +158,7 @@ function BillsTab({
                   {which === "supplier" && (
                     <td className="py-2 pl-4 text-right">
                       {b.state === "unpaid" && (
-                        <MarkPaidButton firmId={firmId} bill={{ id: b.id, billNo: b.billNo, total: b.total, supplierName: contact.name }} />
+                        <MarkPaidButton firmId={firmId} bill={{ id: b.id, billNo: b.billNo, total: b.total, supplierName: contact.name, date: b.date }} />
                       )}
                     </td>
                   )}

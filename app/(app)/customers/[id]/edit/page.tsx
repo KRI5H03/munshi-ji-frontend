@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/ui/kit";
 
 export const metadata = { title: "Edit customer — Munshi Ji" };
 
-// Opened from Edit on the party page. After saving: back to /customers with a "Saved" toast.
+// Opened from Edit on the party page. After saving: back to the party page with a "Saved" toast.
 // Delete is at the bottom of the form.
 export default function EditCustomerPage() {
   return (

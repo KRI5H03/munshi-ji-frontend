@@ -8,7 +8,7 @@ import { Field, SelectField, btnOutline, btnPrimary } from "@/components/ui/kit"
 import { refreshAfterPayment } from "@/components/payments/invalidate";
 import { errorMessage, isApiError } from "@/lib/api/client";
 import { PAYMENT_MODES, markPurchasePaid } from "@/lib/api/payments";
-import { formatRupees, todayIso } from "@/lib/money";
+import { formatDate, formatRupees, todayIso } from "@/lib/money";
 import type { PaymentMode } from "@/lib/types";
 
 /** "Mark as paid" on an unpaid purchase: the whole bill, on a date, by a mode. */
@@ -18,7 +18,7 @@ export function MarkPaidButton({
   className,
 }: {
   firmId: string;
-  bill: { id: string; billNo: string; total: number; supplierName: string };
+  bill: { id: string; billNo: string; total: number; supplierName: string; date: string };
   className?: string;
 }) {
   const queryClient = useQueryClient();
@@ -27,13 +27,21 @@ export function MarkPaidButton({
   const [date, setDate] = useState(today);
   const [mode, setMode] = useState<PaymentMode>("cash");
   const [serverError, setServerError] = useState<string | null>(null);
-  const dateError = !date ? "Choose the date" : date > today ? "The date cannot be in the future" : undefined;
+  const dateError = !date
+    ? "Choose the date"
+    : date > today
+      ? "The date cannot be in the future"
+      : date < bill.date
+        ? `Cannot be before the bill date, ${formatDate(bill.date)}`
+        : undefined;
+  const [tried, setTried] = useState(false);
 
   const close = () => {
     setOpen(false);
     setDate(today);
     setMode("cash");
     setServerError(null);
+    setTried(false);
   };
   const save = useMutation({
     mutationFn: () => markPurchasePaid(bill.id, { date, mode }),
@@ -69,11 +77,21 @@ export function MarkPaidButton({
           className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault();
+            setTried(true);
             if (!dateError) save.mutate();
           }}
         >
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Paid on" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} error={dateError} data-autofocus />
+            <Field
+              label="Paid on"
+              type="date"
+              min={bill.date}
+              max={today}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              error={tried ? dateError : undefined}
+              data-autofocus
+            />
             <SelectField label="Mode" value={mode} onChange={(e) => setMode(e.target.value as PaymentMode)}>
               {PAYMENT_MODES.map((m) => (
                 <option key={m.value} value={m.value}>

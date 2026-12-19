@@ -287,7 +287,7 @@ function PurchaseViewLoaded({ firmId, id }: { firmId: string; id: string }) {
           {!paid && (
             <MarkPaidButton
               firmId={firmId}
-              bill={{ id: invoice.id, billNo: invoice.supplierInvoiceNo, total: invoice.grandTotal, supplierName: invoice.billedToName }}
+              bill={{ id: invoice.id, billNo: invoice.supplierInvoiceNo, total: invoice.grandTotal, supplierName: invoice.billedToName, date: invoice.date }}
             />
           )}
         </div>
