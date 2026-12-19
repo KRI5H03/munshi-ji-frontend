@@ -205,9 +205,32 @@ export type PurchaseRow = {
   status: InvoiceStatus;
 };
 
+/**
+ * One line of a purchase. An item line has itemId and designNo and whole pieces;
+ * a raw-material line has itemId null and a qty to 3 decimals. Qty is qtyMilli / 1000.
+ */
+export type PurchaseLine = {
+  id: string;
+  businessId: string;
+  invoiceId: string;
+  lineNo: number;
+  itemId: string | null;
+  description: string;
+  hsnCode: string;
+  designNo: string | null;
+  unit: string;
+  qtyMilli: number;
+  rate: number;
+  gross: number;
+  discountAlloc: number;
+  taxable: number;
+  gstRateBp: number;
+  createdAt: string;
+};
+
 /** GET /api/purchases/:id */
 export type PurchaseDetail = {
   invoice: PurchaseInvoice;
-  lines: InvoiceLine[];
+  lines: PurchaseLine[];
   taxSummary: TaxRow[];
 };

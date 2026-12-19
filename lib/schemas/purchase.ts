@@ -1,24 +1,109 @@
 import { z } from "zod";
-import type { CreatePurchaseBody } from "@/lib/api/purchases";
-import { parsePercent, parseQty, parseRupees } from "@/lib/bill/parse";
-import {
-  MAX_LINES,
-  discountProblem,
-  fieldCheck,
-  qtyProblem,
-  rateProblem,
-  type BillLineValues,
-} from "@/lib/schemas/sale";
+import type { CreatePurchaseBody, PurchaseLineBody } from "@/lib/api/purchases";
+import { parsePercent, parseQty, parseQtyMilli, parseRupees } from "@/lib/bill/parse";
+import { MAX_LINES, discountProblem, fieldCheck, qtyProblem, rateProblem } from "@/lib/schemas/sale";
 import type { Contact, Item } from "@/lib/types";
 
 // The New purchase form, checked with the same limits as POST /api/purchases in docs/API.md.
-// Lines and discounts follow New bill; a purchase adds stock, so there is no stock check.
+// Discounts follow New bill; a purchase adds stock, so there is no stock check.
+// A line is an item from the list (whole pieces, stock goes up) or raw material
+// (description, HSN, qty to 3 decimals, unit; no stock).
+
+export type PurchaseLineKind = "item" | "free";
+
+export type PurchaseLineValues = {
+  key: string;
+  kind: PurchaseLineKind;
+  /** Item lines only; null until one is picked. */
+  item: Item | null;
+  /** Raw-material lines only. */
+  description: string;
+  hsnCode: string;
+  unit: string;
+  qty: string;
+  rate: string;
+  /**
+   * GST in basis points as text, from the supplier's bill. "" on an item line means
+   * "as per the garment rule"; on a raw-material line it means not chosen yet.
+   */
+  gst: string;
+};
+
+/** Units offered on a raw-material line. Any other unit can be typed. */
+export const UNIT_SUGGESTIONS = ["MTR", "KG", "PCS", "DOZ", "GROSS", "ROLL"];
+
+const MAX_QTY_MILLI = 100_000_000; // 1,00,000
+
+/** A blank GSTIN means an unregistered supplier: no GST on the bill. */
+export function supplierHasGstin(supplier: { gstin: string | null } | null): boolean {
+  return Boolean(supplier?.gstin?.trim());
+}
+
+export function newPurchaseLine(key: string, kind: PurchaseLineKind, item: Item | null = null): PurchaseLineValues {
+  return { key, kind, item, description: "", hsnCode: "", unit: "", qty: "", rate: "", gst: "" };
+}
+
+/** Raw-material qty: up to 3 decimals, above 0. */
+export function freeQtyProblem(text: string): string | null {
+  if (!text.trim()) return "Enter the qty";
+  const milli = parseQtyMilli(text);
+  if (milli === null) return "Qty like 45 or 45.5 (up to 3 decimals)";
+  if (milli < 1) return "Qty must be above 0";
+  if (milli > MAX_QTY_MILLI) return "At most 1,00,000";
+  return null;
+}
+
+export function descriptionProblem(text: string): string | null {
+  if (!text.trim()) return "Enter what was bought";
+  return text.trim().length > 200 ? "At most 200 characters" : null;
+}
+
+export function hsnProblem(text: string): string | null {
+  if (!text.trim()) return "Enter the HSN code";
+  return /^\d{4,8}$/.test(text.trim()) ? null : "HSN is 4 to 8 digits";
+}
+
+export function unitProblem(text: string): string | null {
+  if (!text.trim()) return "Enter the unit";
+  return text.trim().length > 10 ? "At most 10 characters" : null;
+}
+
+/** Qty of a line in thousandths, or null while it is not valid. */
+export function lineQtyMilli(line: PurchaseLineValues): number | null {
+  if (line.kind === "item") {
+    return qtyProblem(line.qty) ? null : parseQty(line.qty)! * 1000;
+  }
+  return freeQtyProblem(line.qty) ? null : parseQtyMilli(line.qty);
+}
+
+/** Every problem on one line, keyed by its form field. */
+export function lineProblems(
+  line: PurchaseLineValues,
+  hasGstin: boolean,
+): Partial<Record<"item" | "description" | "hsnCode" | "unit" | "qty" | "rate" | "gst", string>> {
+  const found: Partial<Record<"item" | "description" | "hsnCode" | "unit" | "qty" | "rate" | "gst", string>> = {};
+  const add = (field: keyof typeof found, message: string | null) => {
+    if (message) found[field] = message;
+  };
+  if (line.kind === "item") {
+    add("item", line.item ? null : "Choose an item");
+    add("qty", qtyProblem(line.qty));
+  } else {
+    add("description", descriptionProblem(line.description));
+    add("hsnCode", hsnProblem(line.hsnCode));
+    add("qty", freeQtyProblem(line.qty));
+    add("unit", unitProblem(line.unit));
+    add("gst", hasGstin && !line.gst ? "Choose the GST %" : null);
+  }
+  add("rate", rateProblem(line.rate));
+  return found;
+}
 
 export type PurchaseFormValues = {
   date: string;
   supplier: Contact | null;
   supplierInvoiceNo: string;
-  lines: BillLineValues[];
+  lines: PurchaseLineValues[];
   discounts: [string, string];
   /** Rupees as typed. Saved for records only: not part of the GST or the total. */
   shippingCost: string;
@@ -36,9 +121,14 @@ export function shippingCostProblem(text: string): string | null {
 
 const line = z.object({
   key: z.string(),
-  item: z.custom<Item>(),
-  qty: fieldCheck(qtyProblem),
-  rate: fieldCheck(rateProblem),
+  kind: z.enum(["item", "free"]),
+  item: z.custom<Item | null>(),
+  description: z.string(),
+  hsnCode: z.string(),
+  unit: z.string(),
+  qty: z.string(),
+  rate: z.string(),
+  gst: z.string(),
 });
 
 export const purchaseSchema = z
@@ -50,7 +140,7 @@ export const purchaseSchema = z
       .trim()
       .min(1, "Enter the bill number printed on the supplier’s bill")
       .max(50, "At most 50 characters"),
-    lines: z.array(line).min(1, "Add at least one item").max(MAX_LINES, `A bill can have at most ${MAX_LINES} items`),
+    lines: z.array(line).min(1, "Add at least one line").max(MAX_LINES, `A bill can have at most ${MAX_LINES} lines`),
     discounts: z.tuple([fieldCheck(discountProblem), fieldCheck(discountProblem)]),
     shippingCost: fieldCheck(shippingCostProblem),
     transportType: z.string().trim().max(50, "At most 50 characters"),
@@ -60,10 +150,35 @@ export const purchaseSchema = z
     station: z.string().trim().max(100, "At most 100 characters"),
   })
   .superRefine((bill, ctx) => {
+    const hasGstin = supplierHasGstin(bill.supplier);
+    bill.lines.forEach((l, index) => {
+      for (const [field, message] of Object.entries(lineProblems(l, hasGstin))) {
+        ctx.addIssue({ code: "custom", path: ["lines", index, field], message });
+      }
+    });
     if (!bill.discounts[0].trim() && bill.discounts[1].trim()) {
       ctx.addIssue({ code: "custom", path: ["discounts", 0], message: "Fill discount 1 first" });
     }
   });
+
+/** No GSTIN: every line goes at 0%. An item line left "as per rule" sends no rate. */
+function toLineBody(l: PurchaseLineValues, hasGstin: boolean): PurchaseLineBody {
+  const qtyMilli = lineQtyMilli(l)!;
+  const rate = parseRupees(l.rate)!;
+  const gstRateBp = hasGstin ? (l.gst ? Number(l.gst) : undefined) : 0;
+  if (l.kind === "item") {
+    return { kind: "item", itemId: l.item!.id, qtyMilli, rate, ...(gstRateBp === undefined ? {} : { gstRateBp }) };
+  }
+  return {
+    kind: "free",
+    description: l.description.trim(),
+    hsnCode: l.hsnCode.trim(),
+    qtyMilli,
+    unit: l.unit.trim().toUpperCase(),
+    rate,
+    gstRateBp: gstRateBp!,
+  };
+}
 
 /** Call only with values that passed purchaseSchema. */
 export function toCreatePurchaseBody(values: PurchaseFormValues): CreatePurchaseBody {
@@ -72,7 +187,7 @@ export function toCreatePurchaseBody(values: PurchaseFormValues): CreatePurchase
     date: values.date,
     supplierContactId: values.supplier!.id,
     supplierInvoiceNo: values.supplierInvoiceNo.trim().toUpperCase(),
-    lines: values.lines.map((l) => ({ itemId: l.item.id, qty: parseQty(l.qty)!, rate: parseRupees(l.rate)! })),
+    lines: values.lines.map((l) => toLineBody(l, supplierHasGstin(values.supplier))),
     discounts: values.discounts.filter((d) => d.trim()).map((d) => parsePercent(d)!),
     shippingCost: values.shippingCost.trim() ? parseRupees(values.shippingCost)! : 0,
     transportType: text(values.transportType),
@@ -86,8 +201,10 @@ export function toCreatePurchaseBody(values: PurchaseFormValues): CreatePurchase
 /** The API's field path (like "lines.0.qty") as a form field. */
 export function purchaseFieldFor(apiField: string): string | undefined {
   if (apiField === "supplierContactId") return "supplier";
-  if (/^lines\.\d+\.(qty|rate)$/.test(apiField)) return apiField;
-  if (/^lines\.\d+\.itemId$/.test(apiField)) return apiField.replace(/itemId$/, "qty");
+  if (/^lines\.\d+\.(rate|description|hsnCode|unit)$/.test(apiField)) return apiField;
+  if (/^lines\.\d+\.qtyMilli$/.test(apiField)) return apiField.replace(/qtyMilli$/, "qty");
+  if (/^lines\.\d+\.gstRateBp$/.test(apiField)) return apiField.replace(/gstRateBp$/, "gst");
+  if (/^lines\.\d+\.(itemId|kind)$/.test(apiField)) return apiField.replace(/(itemId|kind)$/, "qty");
   if (apiField === "lines") return "lines";
   if (/^discounts\.[01]$/.test(apiField)) return apiField;
   if (apiField === "discounts") return "discounts.0";
