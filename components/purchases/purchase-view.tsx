@@ -13,6 +13,7 @@ import { useFirmId } from "@/hooks/use-firm-id";
 import { isApiError } from "@/lib/api/client";
 import { getPurchase } from "@/lib/api/purchases";
 import { amountInWords } from "@/lib/amount-in-words";
+import { formatQtyMilli } from "@/lib/bill/parse";
 import { formatBp, formatDate, formatPaise, formatPercentMilli, formatRupees, formatSigned } from "@/lib/money";
 import { keys } from "@/lib/query";
 import { currentBusiness, useSession } from "@/lib/session";
@@ -77,7 +78,7 @@ function Details({ data }: { data: PurchaseDetail }) {
         {invoice.billedToAddress && <p className="whitespace-pre-line">{invoice.billedToAddress}</p>}
         <dl className="mt-3 grid gap-3 sm:grid-cols-2">
           <Detail label="State" value={`${invoice.billedToStateCode} ${stateName(invoice.billedToStateCode)}`} />
-          <Detail label="GSTIN" value={<span className="num">{invoice.billedToGstin ?? "None"}</span>} />
+          <Detail label="GSTIN" value={<span className="num">{invoice.billedToGstin?.trim() || "—"}</span>} />
           {invoice.billedToPan && <Detail label="PAN" value={<span className="num">{invoice.billedToPan}</span>} />}
           {invoice.billedToPhone && <Detail label="Phone" value={<span className="num">{invoice.billedToPhone}</span>} />}
         </dl>
@@ -98,8 +99,13 @@ function Details({ data }: { data: PurchaseDetail }) {
   );
 }
 
+/** Item lines moved stock; raw-material lines did not. */
+export function hasItemLines(data: PurchaseDetail): boolean {
+  return data.lines.some((l) => l.itemId !== null);
+}
+
 function Lines({ data }: { data: PurchaseDetail }) {
-  const totalPieces = data.lines.reduce((sum, l) => sum + l.qty, 0);
+  const itemPieces = data.lines.reduce((sum, l) => (l.itemId === null ? sum : sum + l.qtyMilli / 1000), 0);
   return (
     <Card className="overflow-hidden p-0 sm:p-0">
       <h2 className="sr-only">Items</h2>
@@ -110,7 +116,7 @@ function Lines({ data }: { data: PurchaseDetail }) {
               <th className="px-6 py-3 font-semibold">#</th>
               <th className="px-4 py-3 font-semibold">Item</th>
               <th className="px-4 py-3 font-semibold">HSN</th>
-              <th className="px-4 py-3 text-right font-semibold">Pieces</th>
+              <th className="px-4 py-3 text-right font-semibold">Qty</th>
               <th className="px-4 py-3 text-right font-semibold">Rate (₹)</th>
               <th className="px-4 py-3 text-right font-semibold">GST</th>
               <th className="px-6 py-3 text-right font-semibold">Amount (₹)</th>
@@ -122,11 +128,11 @@ function Lines({ data }: { data: PurchaseDetail }) {
                 <td className="num px-6 py-3 text-muted-foreground">{l.lineNo}</td>
                 <td className="px-4 py-3">
                   <span className="block font-bold">{l.description}</span>
-                  <span className="num block text-muted-foreground">{l.designNo}</span>
+                  <span className="num block text-muted-foreground">{l.itemId === null ? "Raw material" : l.designNo}</span>
                 </td>
                 <td className="num px-4 py-3">{l.hsnCode}</td>
                 <td className="num px-4 py-3 text-right whitespace-nowrap">
-                  {l.qty} {l.unit.toLowerCase()}
+                  {formatQtyMilli(l.qtyMilli)} {l.unit.toLowerCase()}
                 </td>
                 <td className="num px-4 py-3 text-right">{formatPaise(l.rate)}</td>
                 <td className="num px-4 py-3 text-right">{formatBp(l.gstRateBp)}</td>
@@ -134,16 +140,18 @@ function Lines({ data }: { data: PurchaseDetail }) {
               </tr>
             ))}
           </tbody>
-          <tfoot className="border-t border-border">
-            <tr>
-              <td className="px-6 py-3" />
-              <td className="px-4 py-3 font-semibold" colSpan={2}>
-                Total pieces
-              </td>
-              <td className="num px-4 py-3 text-right font-semibold">{totalPieces}</td>
-              <td colSpan={3} />
-            </tr>
-          </tfoot>
+          {hasItemLines(data) && (
+            <tfoot className="border-t border-border">
+              <tr>
+                <td className="px-6 py-3" />
+                <td className="px-4 py-3 font-semibold" colSpan={2}>
+                  Item pieces added to stock
+                </td>
+                <td className="num px-4 py-3 text-right font-semibold">{itemPieces}</td>
+                <td colSpan={3} />
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
     </Card>
@@ -249,7 +257,7 @@ function PurchaseViewLoaded({ firmId, id }: { firmId: string; id: string }) {
         </div>
         {isOwner && !cancelled && (
           <div className="flex flex-wrap items-center gap-3">
-            <CancelPurchaseButton firmId={firmId} invoice={invoice} />
+            <CancelPurchaseButton firmId={firmId} invoice={invoice} movesStock={hasItemLines(purchase.data)} />
           </div>
         )}
       </div>
@@ -262,7 +270,8 @@ function PurchaseViewLoaded({ firmId, id }: { firmId: string; id: string }) {
           <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
           <span>
             Cancelled on {cancelledOn(invoice.cancelledAt)}
-            {invoice.cancelReason ? `. Reason: ${invoice.cancelReason}` : ""}. Its pieces were taken back out of stock.
+            {invoice.cancelReason ? `. Reason: ${invoice.cancelReason}` : ""}.
+            {hasItemLines(purchase.data) && " Its item pieces were taken back out of stock."}
           </span>
         </p>
       )}

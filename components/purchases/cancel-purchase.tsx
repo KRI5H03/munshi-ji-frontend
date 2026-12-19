@@ -13,7 +13,16 @@ import { keys } from "@/lib/query";
 import type { PurchaseDetail, PurchaseInvoice } from "@/lib/types";
 
 /** "Cancel purchase" with a dialog asking for the reason. Only offered to the firm's owner. */
-export function CancelPurchaseButton({ firmId, invoice }: { firmId: string; invoice: PurchaseInvoice }) {
+export function CancelPurchaseButton({
+  firmId,
+  invoice,
+  movesStock,
+}: {
+  firmId: string;
+  invoice: PurchaseInvoice;
+  /** The bill has item lines, so cancelling takes their pieces back out of stock. */
+  movesStock: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   return (
@@ -26,9 +35,9 @@ export function CancelPurchaseButton({ firmId, invoice }: { firmId: string; invo
         title={`Cancel bill ${invoice.supplierInvoiceNo} from ${invoice.billedToName}?`}
         description={
           <>
-            <span className="num">{formatRupees(invoice.grandTotal)}</span>. It stays in the list marked cancelled.
-            Its pieces are taken back out of stock, and the supplier’s account gets a matching debit. If some of the
-            pieces are already sold, it cannot be cancelled. This cannot be undone.
+            <span className="num">{formatRupees(invoice.grandTotal)}</span>. It stays in the list marked cancelled, and
+            the supplier’s account gets a matching debit.
+            {movesStock && " Its item pieces are taken back out of stock."} This cannot be undone.
           </>
         }
         onClose={() => setOpen(false)}
@@ -45,14 +54,19 @@ export function CancelPurchaseButton({ firmId, invoice }: { firmId: string; invo
             );
             void queryClient.invalidateQueries({ queryKey: keys.purchases(firmId) });
             void queryClient.invalidateQueries({ queryKey: keys.items(firmId) });
-            toast.success(`Purchase ${cancelled.supplierInvoiceNo} cancelled. Its pieces are out of stock again.`);
+            toast.success(
+              movesStock
+                ? `Purchase ${cancelled.supplierInvoiceNo} cancelled. Its item pieces are out of stock again.`
+                : `Purchase ${cancelled.supplierInvoiceNo} cancelled.`,
+            );
           }}
           onAlreadyCancelled={() => {
             void queryClient.invalidateQueries({ queryKey: keys.purchase(firmId, invoice.id) });
             void queryClient.invalidateQueries({ queryKey: keys.purchases(firmId) });
           }}
           onRefused={(error) => {
-            // "Cannot cancel: only 40 of BC-101 left, but this bill added 100." The stock shown elsewhere may be old.
+            // Only the server knows the stock now. Its message ("Cannot cancel: only 40 of BC-101 left, but this
+            // bill added 100.") is shown as it comes; the stock shown elsewhere may be old, so refresh it.
             if (isApiError(error) && error.code === "INSUFFICIENT_STOCK") {
               void queryClient.invalidateQueries({ queryKey: keys.items(firmId) });
             }
