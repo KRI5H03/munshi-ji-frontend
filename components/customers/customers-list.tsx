@@ -84,7 +84,7 @@ function ContactsTable({ contacts }: { contacts: Contact[] }) {
                 <span className="block text-muted-foreground">{stateName(c.stateCode)}</span>
               </td>
               <td className="num px-4 py-3 whitespace-nowrap">
-                {c.gstin ?? <span className="text-muted-foreground">None</span>}
+                {c.gstin?.trim() || <span className="text-muted-foreground">—</span>}
               </td>
               <td className="num hidden px-4 py-3 whitespace-nowrap lg:table-cell">
                 {c.phone ? formatPhone(c.phone) : <span className="text-muted-foreground">None</span>}

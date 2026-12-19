@@ -40,7 +40,7 @@ function PartyBox({ title, party }: { title: string; party: Party }) {
           ["Party Mobile No", party.phone ? formatPhone(party.phone) : null],
           // The API returns the Aadhaar number only in encrypted form, so it cannot be printed yet.
           ["Party Aadhaar No", null],
-          ["GSTIN / UIN", party.gstin],
+          ["GSTIN / UIN", party.gstin?.trim() || "—"],
         ]}
       />
     </div>
