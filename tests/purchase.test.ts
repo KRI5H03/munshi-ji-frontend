@@ -171,6 +171,74 @@ describe("item and raw-material lines", () => {
   });
 });
 
+// Saved totals from the backend (tests/integration/purchase.test.ts and the browser run of GST-D1):
+// 10 x 850 by rule (5%) + 45.5 MTR x 120.50 at 12%, same state = 15,066.
+describe("GST lock: cases a-d", () => {
+  const local = { ...supplier, stateCode: "09" };
+  const unregLocal = { ...unregistered, stateCode: "09" };
+  const both = (item: Partial<PurchaseLineValues> = {}, raw: Partial<PurchaseLineValues> = {}) => [
+    itemLine({ qty: "10", ...item }),
+    fabric(raw),
+  ];
+
+  it("locks only a chosen supplier without GSTIN", () => {
+    expect(gstLocked(null)).toBe(false);
+    expect(gstLocked(local)).toBe(false);
+    expect(gstLocked(unregistered)).toBe(true);
+    expect(gstLocked({ gstin: "   " })).toBe(true);
+  });
+
+  it("a) no supplier: not locked, item by rule (5%), raw material needs a rate", () => {
+    const v = values({ supplier: null, lines: both() });
+    const live = preview(v, false);
+    expect(live.lineRate.get(0)).toBe(500);
+    expect(live.ruleRate?.get(0)).toBe(500);
+    // Same figure the backend saves once a same-state GST supplier is chosen.
+    expect(live.preview?.grandTotal).toBe(1506600);
+
+    const noRate = purchaseSchema.safeParse(values({ supplier: null, lines: both({}, { gst: "" }) }));
+    const paths = noRate.error!.issues.map((i) => i.path.join("."));
+    expect(paths).toEqual(expect.arrayContaining(["supplier", "lines.1.gst"]));
+    expect(preview(values({ supplier: null, lines: both({}, { gst: "" }) }), false).completeLines).toBe(1);
+  });
+
+  it("b) supplier with GSTIN: each line's rate counts; preview equals the body sent", () => {
+    const v = values({ supplier: local, lines: both({ gst: "1800" }) });
+    const live = preview(v, false);
+    // CGST = SGST = 765.00 (9%) + 328.97 (6%) = 1,093.97; 13,982.75 + 2,187.94 = 16,170.69 -> 16,171
+    expect(live.preview).toMatchObject({ cgst: 109397, sgst: 109397, grandTotal: 1617100 });
+    expect(live.ruleRate?.get(0)).toBe(500); // "As per rule (5%)" still labelled
+    expect(toCreatePurchaseBody(v).lines.map((l) => l.gstRateBp)).toEqual([1800, 1200]);
+    // Left on the rule: no rate sent, the server applies the same rule -> 15,066.
+    const byRule = values({ supplier: local, lines: both() });
+    expect(toCreatePurchaseBody(byRule).lines.map((l) => l.gstRateBp)).toEqual([undefined, 1200]);
+    expect(preview(byRule, false).preview?.grandTotal).toBe(1506600);
+  });
+
+  it("c) supplier without GSTIN: every line 0%, 0 sent, raw material needs no rate", () => {
+    const v = values({ supplier: unregLocal, lines: both({ gst: "1800" }, { gst: "" }) });
+    expect(purchaseSchema.safeParse(v).success).toBe(true);
+    const live = preview(v, false);
+    expect([...live.lineRate.values()]).toEqual([0, 0]);
+    expect(live.preview).toMatchObject({ cgst: 0, sgst: 0, grandTotal: 1398300 }); // 13,982.75 -> 13,983
+    expect(toCreatePurchaseBody(v).lines.map((l) => l.gstRateBp)).toEqual([0, 0]);
+  });
+
+  it("d) b -> c -> b: the lock does not wipe the choices, and they come back", () => {
+    const lines = both({ gst: "1800" }, { gst: "1200" });
+    const b = preview(values({ supplier: local, lines }), false).preview!.grandTotal;
+    const c = preview(values({ supplier: unregLocal, lines }), false).preview!.grandTotal;
+    const backToB = values({ supplier: local, lines });
+    expect([b, c]).toEqual([1617100, 1398300]);
+    expect(preview(backToB, false).preview!.grandTotal).toBe(b);
+    expect(toCreatePurchaseBody(backToB).lines.map((l) => l.gstRateBp)).toEqual([1800, 1200]);
+    // c -> b with a raw-material line added while locked: it now needs a rate.
+    const added = values({ supplier: local, lines: [...lines, fabric({ key: "f2", gst: "" })] });
+    expect(purchaseSchema.safeParse(added).error!.issues.map((i) => i.path.join("."))).toEqual(["lines.2.gst"]);
+    expect(preview(added, false).completeLines).toBe(2);
+  });
+});
+
 describe("customers page filter", () => {
   it("shows Both under Customers and under Suppliers", async () => {
     const { matchesFilter } = await import("@/lib/schemas/contact");
