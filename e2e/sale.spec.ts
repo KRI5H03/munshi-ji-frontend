@@ -7,7 +7,7 @@ const DISCOUNTS: [string, string][] = [["", ""], ["10", ""], ["10", "4.762"]];
 
 for (const i of runs) {
   test.describe(`sale bill #${i + 1}`, () => {
-    test("new sale bill: screen total = saved total, stock goes down", async ({ page }) => {
+    test("new sale bill: screen total = saved total, stock goes down", { tag: "@sales" }, async ({ page }) => {
       const api = new Api();
       const t = tag(`SALE${i}`);
       const kind = i % 3;

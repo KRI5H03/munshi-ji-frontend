@@ -6,7 +6,7 @@ type Invoice = { id: string; grandTotal: number; status: string };
 
 for (const i of runs) {
   test.describe(`cancel purchase #${i + 1}`, () => {
-    test("refused while its items are sold, then cancels and takes the stock back", async ({ page }) => {
+    test("refused while its items are sold, then cancels and takes the stock back", { tag: ["@cancel", "@purchases"] }, async ({ page }) => {
       const api = new Api();
       const t = tag(`CAN${i}`);
       const supplier = await makeContact(api, { name: `${t} SUP`, contactType: "supplier", city: "Agra", gstin: fakeGstin("09") });

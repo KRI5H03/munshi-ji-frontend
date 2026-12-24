@@ -8,7 +8,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 for (const i of runs) {
   test.describe(`login #${i + 1}`, () => {
-    test("wrong password is refused, right one opens a firm", async ({ page }) => {
+    test("wrong password is refused, right one opens a firm", { tag: "@login" }, async ({ page }) => {
       const login = await request<Login>("POST", "/auth/login", { email: EMAIL, password: password() });
       const firm = login.businesses[i % login.businesses.length];
 

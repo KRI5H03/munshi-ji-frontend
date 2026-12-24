@@ -12,7 +12,7 @@ const UNITS = ["mtr", "kg", "roll", "doz", "gross", "pcs"];
 
 for (const i of runs) {
   test.describe(`purchase #${i + 1}`, () => {
-    test("item line + raw-material line (3-decimal qty): screen total = saved, stock only for the item", async ({ page }) => {
+    test("item line + raw-material line (3-decimal qty): screen total = saved, stock only for the item", { tag: "@purchases" }, async ({ page }) => {
       const api = new Api();
       const t = tag(`PUR${i}`);
       const supplier = await makeContact(api, {
