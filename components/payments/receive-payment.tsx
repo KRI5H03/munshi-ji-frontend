@@ -3,15 +3,16 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { BankSelect, ModeSelect, useBankChoice } from "@/components/payments/mode-bank";
 import { FormDialog } from "@/components/ui/form-dialog";
-import { Field, SelectField, btnOutline, btnPrimary } from "@/components/ui/kit";
+import { Field, btnOutline, btnPrimary } from "@/components/ui/kit";
 import { refreshAfterPayment } from "@/components/payments/invalidate";
 import { errorMessage } from "@/lib/api/client";
-import { PAYMENT_MODES, receivePayment } from "@/lib/api/payments";
+import { receivePayment } from "@/lib/api/payments";
 import { parseRupees } from "@/lib/bill/parse";
 import { formatDate, formatRupees, todayIso } from "@/lib/money";
 import { previewReceipt } from "@/lib/payments";
-import type { AccountBill, Contact, PaymentMode } from "@/lib/types";
+import type { AccountSide, Contact, PaymentMode } from "@/lib/types";
 
 /**
  * "Receive payment": amount, optional kasar, date, mode, note. Below the fields it shows which
@@ -20,11 +21,11 @@ import type { AccountBill, Contact, PaymentMode } from "@/lib/types";
 export function ReceivePaymentButton({
   firmId,
   contact,
-  billsOldestFirst,
+  side,
 }: {
   firmId: string;
   contact: Contact;
-  billsOldestFirst: AccountBill[];
+  side: AccountSide;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -37,24 +38,25 @@ export function ReceivePaymentButton({
         onClose={() => setOpen(false)}
         firmId={firmId}
         contact={contact}
-        bills={billsOldestFirst}
+        side={side}
       />
     </>
   );
 }
 
-function ReceiveDialog({
+export function ReceiveDialog({
   open,
   onClose,
   firmId,
   contact,
-  bills,
+  side,
 }: {
   open: boolean;
   onClose: () => void;
   firmId: string;
   contact: Contact;
-  bills: AccountBill[];
+  /** Its opening balance and unpaid bills (oldest first), for the preview. */
+  side: AccountSide;
 }) {
   const queryClient = useQueryClient();
   const today = todayIso();
@@ -62,6 +64,7 @@ function ReceiveDialog({
   const [kasar, setKasar] = useState("");
   const [date, setDate] = useState(today);
   const [mode, setMode] = useState<PaymentMode>("cash");
+  const bank = useBankChoice(firmId, mode);
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -72,7 +75,7 @@ function ReceiveDialog({
   const kasarError = kasarPaise === null ? "Enter kasar in rupees, or leave it empty" : undefined;
   const dateError = !date ? "Choose the date" : date > today ? "The date cannot be in the future" : undefined;
   const ok = !amountError && !kasarError && !dateError;
-  const preview = amountPaise && amountPaise > 0 && kasarPaise !== null ? previewReceipt(bills, amountPaise, kasarPaise) : null;
+  const preview = amountPaise && amountPaise > 0 && kasarPaise !== null ? previewReceipt(side.unpaidBills, amountPaise, kasarPaise, side.opening) : null;
 
   const save = useMutation({
     mutationFn: () =>
@@ -82,6 +85,7 @@ function ReceiveDialog({
         amount: amountPaise!,
         kasar: kasarPaise ?? 0,
         mode,
+        bankId: bank.bankId,
         ...(note.trim() ? { note: note.trim() } : {}),
       }),
     onSuccess: (p) => {
@@ -107,7 +111,7 @@ function ReceiveDialog({
     <FormDialog
       open={open}
       title={`Receive payment from ${contact.name}`}
-      description="It clears the oldest unpaid bills first. Extra money is kept as an advance."
+      description="It clears the opening balance first, then the oldest unpaid bills. Extra money is kept as an advance."
       busy={save.isPending}
       onClose={() => {
         reset();
@@ -145,25 +149,20 @@ function ReceiveDialog({
           <Field label="Date" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} error={tried ? dateError : undefined} />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <SelectField label="Mode" value={mode} onChange={(e) => setMode(e.target.value as PaymentMode)}>
-            {PAYMENT_MODES.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </SelectField>
+          <ModeSelect value={mode} onChange={setMode} />
+          <BankSelect choice={bank} />
           <Field label="Note" hint="Optional" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
 
         <section aria-label="What this payment clears" aria-live="polite" className="rounded-lg border border-border bg-muted/40 p-4">
           {!preview ? (
-            <p className="text-muted-foreground">Type the amount to see which bills it clears.</p>
+            <p className="text-muted-foreground">Type the amount to see what it clears.</p>
           ) : (
             <ul className="grid gap-1">
               {preview.lines.map((l) => (
                 <li key={l.id} className="flex justify-between gap-3">
                   <span>
-                    Bill {l.billNo} <span className="text-muted-foreground">({formatDate(l.date)})</span>
+                    {l.billNo === null ? "Opening balance" : `Bill ${l.billNo}`} <span className="text-muted-foreground">({formatDate(l.date)})</span>
                   </span>
                   <span className="num font-semibold">
                     {l.clears ? `Clears ${formatRupees(l.paidNow)}` : `${formatRupees(l.paidNow)} of ${formatRupees(l.due)}`}

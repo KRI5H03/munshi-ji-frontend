@@ -249,7 +249,7 @@ export type PurchaseDetail = {
   taxSummary: TaxRow[];
   stockMoved: boolean;
   /** The active payment if paid, else the latest cancelled one, else null. */
-  payment: Payment | null;
+  payment: (Payment & { bankName: string | null }) | null;
 };
 
 export type PaymentMode = "cash" | "upi" | "bank" | "cheque";
@@ -268,6 +268,7 @@ export type Payment = {
   amount: number;
   kasar: number;
   mode: PaymentMode;
+  bankId: string | null;
   note: string | null;
   status: InvoiceStatus;
   cancelledAt: string | null;
@@ -297,6 +298,7 @@ export type AccountPayment = {
   amount: number;
   kasar: number;
   mode: PaymentMode;
+  bankName: string | null;
   note: string | null;
   status: InvoiceStatus;
   cancelReason: string | null;
@@ -313,8 +315,12 @@ export type StatementRow = {
   paymentId: string | null;
 };
 
+/** What was owed before the "as on" day; receipts clear it before any bill. */
+export type OpeningState = { amount: number; asOn: string; paid: number; due: number; state: BillState };
+
 /** The summary card of one side: as a customer ("Owes you") or as a supplier ("You owe"). */
 export type AccountSide = {
+  opening: OpeningState | null;
   owed: number;
   surplus: number;
   oldestUnpaidDate: string | null;
@@ -359,6 +365,8 @@ export type ContactUsage = {
   saleBills: number;
   purchaseBills: number;
   payments: number;
+  /** Opening balances: one per side. */
+  openings: number;
   owesYou: number;
   youOwe: number;
   inUse: boolean;

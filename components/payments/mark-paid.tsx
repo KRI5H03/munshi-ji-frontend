@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { BankSelect, ModeSelect, useBankChoice } from "@/components/payments/mode-bank";
 import { FormDialog } from "@/components/ui/form-dialog";
-import { Field, SelectField, btnOutline, btnPrimary } from "@/components/ui/kit";
+import { Field, btnOutline, btnPrimary } from "@/components/ui/kit";
 import { refreshAfterPayment } from "@/components/payments/invalidate";
 import { errorMessage, isApiError } from "@/lib/api/client";
-import { PAYMENT_MODES, markPurchasePaid } from "@/lib/api/payments";
+import { markPurchasePaid } from "@/lib/api/payments";
 import { formatDate, formatRupees, todayIso } from "@/lib/money";
 import type { PaymentMode } from "@/lib/types";
 
@@ -26,6 +27,7 @@ export function MarkPaidButton({
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(today);
   const [mode, setMode] = useState<PaymentMode>("cash");
+  const bank = useBankChoice(firmId, mode);
   const [serverError, setServerError] = useState<string | null>(null);
   const dateError = !date
     ? "Choose the date"
@@ -44,7 +46,7 @@ export function MarkPaidButton({
     setTried(false);
   };
   const save = useMutation({
-    mutationFn: () => markPurchasePaid(bill.id, { date, mode }),
+    mutationFn: () => markPurchasePaid(bill.id, { date, mode, bankId: bank.bankId }),
     onSuccess: () => {
       refreshAfterPayment(queryClient, firmId);
       toast.success(`Bill ${bill.billNo} marked as paid`);
@@ -92,13 +94,8 @@ export function MarkPaidButton({
               error={tried ? dateError : undefined}
               data-autofocus
             />
-            <SelectField label="Mode" value={mode} onChange={(e) => setMode(e.target.value as PaymentMode)}>
-              {PAYMENT_MODES.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </SelectField>
+            <ModeSelect value={mode} onChange={setMode} />
+            <BankSelect choice={bank} />
           </div>
           {serverError && (
             <p role="alert" className="font-medium text-destructive">

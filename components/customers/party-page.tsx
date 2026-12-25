@@ -14,6 +14,7 @@ import { OrderToggle } from "@/components/ui/order-toggle";
 import { Pager } from "@/components/ui/pager";
 import { CancelPaymentButton } from "@/components/payments/cancel-payment";
 import { MarkPaidButton } from "@/components/payments/mark-paid";
+import { OpeningBalance } from "@/components/payments/opening-balance";
 import { ReceivePaymentButton } from "@/components/payments/receive-payment";
 import { useFirmId } from "@/hooks/use-firm-id";
 import { useListUrl } from "@/hooks/use-list-url";
@@ -54,7 +55,7 @@ function Placeholder() {
  * "Owes you" (customer side) or "You owe" (supplier side): owed (or advance), last payment and oldest unpaid.
  * Owed and dates are over every bill, not the page below.
  */
-function SummaryCard({ side, which, children }: { side: AccountSide; which: AccountSideName; children?: React.ReactNode }) {
+function SummaryCard({ side, which, opening, children }: { side: AccountSide; which: AccountSideName; opening: React.ReactNode; children?: React.ReactNode }) {
   const title = which === "customer" ? "Owes you" : "You owe";
   return (
     <Card className="no-print flex flex-col gap-4" aria-label={which === "customer" ? "Money owed by the customer" : "Money owed to the supplier"}>
@@ -81,6 +82,7 @@ function SummaryCard({ side, which, children }: { side: AccountSide; which: Acco
           </div>
         </div>
       </dl>
+      {opening}
       {children && <div className="mt-auto">{children}</div>}
     </Card>
   );
@@ -183,7 +185,7 @@ function StatementTable({
     if (!isOwner || !r.paymentId || buttonRow.get(r.paymentId) !== i) return null;
     const p = payById.get(r.paymentId);
     if (!p || p.status !== "active") return null;
-    const what = p.receiptNo ? `receipt ${p.receiptNo}` : `payment for bill ${p.billNo ?? ""}`;
+    const what = p.receiptNo ? `receipt ${p.receiptNo}` : p.billNo ? `payment for bill ${p.billNo}` : "payment towards opening balance";
     return <CancelPaymentButton compact firmId={firmId} payment={p} what={what} />;
   };
   return (
@@ -398,11 +400,13 @@ function PartyLoaded({ firmId, id }: { firmId: string; id: string }) {
 
       <div className="grid gap-4 sm:grid-cols-2">
         {a.asCustomer && (
-          <SummaryCard side={a.asCustomer} which="customer">
-            <ReceivePaymentButton firmId={firmId} contact={c} billsOldestFirst={a.asCustomer.unpaidBills} />
+          <SummaryCard side={a.asCustomer} which="customer" opening={<OpeningBalance firmId={firmId} contact={c} which="customer" side={a.asCustomer} isOwner={isOwner} />}>
+            <ReceivePaymentButton firmId={firmId} contact={c} side={a.asCustomer} />
           </SummaryCard>
         )}
-        {a.asSupplier && <SummaryCard side={a.asSupplier} which="supplier" />}
+        {a.asSupplier && (
+          <SummaryCard side={a.asSupplier} which="supplier" opening={<OpeningBalance firmId={firmId} contact={c} which="supplier" side={a.asSupplier} isOwner={isOwner} />} />
+        )}
       </div>
 
       <Card className={cn("party-card", a.tab === "statement" && "print-area")}>

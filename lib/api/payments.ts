@@ -53,17 +53,36 @@ export type ReceiveBody = {
   amount: number;
   kasar: number;
   mode: PaymentMode;
+  /** UPI, bank, cheque: required once the firm has a bank. */
+  bankId?: string | undefined;
   note?: string;
 };
 
-/** Money received from a customer. Gets the next R-number; clears the oldest bills first. */
+/** Money received from a customer. Gets the next R-number; clears the opening balance, then the oldest bills. */
 export async function receivePayment(body: ReceiveBody): Promise<Payment> {
   return (await api<{ payment: Payment }>("/payments/receive", { method: "POST", body })).payment;
 }
 
 /** "Mark as paid": the whole purchase, on this date. */
-export async function markPurchasePaid(invoiceId: string, body: { date: string; mode: PaymentMode; note?: string }): Promise<Payment> {
+export async function markPurchasePaid(invoiceId: string, body: { date: string; mode: PaymentMode; bankId?: string | undefined; note?: string }): Promise<Payment> {
   return (await api<{ payment: Payment }>(`/purchases/${encodeURIComponent(invoiceId)}/pay`, { method: "POST", body })).payment;
+}
+
+/** Part (or all) of a supplier's opening balance. */
+export async function payOpening(body: Omit<ReceiveBody, "kasar">): Promise<Payment> {
+  return (await api<{ payment: Payment }>("/payments/pay-opening", { method: "POST", body })).payment;
+}
+
+/** Owner only. Amount 0 removes it (the answer is then null). */
+export async function setOpening(
+  contactId: string,
+  body: { side: AccountSideName; amount: number; asOn: string },
+): Promise<{ amount: number; asOn: string } | null> {
+  const res = await api<{ opening: { amount: number; asOn: string } | null }>(`/contacts/${encodeURIComponent(contactId)}/opening-balance`, {
+    method: "PUT",
+    body,
+  });
+  return res.opening;
 }
 
 /** Owner only. The payment stays, marked cancelled. */

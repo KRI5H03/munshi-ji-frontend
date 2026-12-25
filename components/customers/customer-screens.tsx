@@ -58,7 +58,7 @@ function DeleteCustomer({ firmId, contact, onDeleted }: { firmId: string; contac
   if (usage.data.inUse) {
     return (
       <p role="note" data-testid="delete-blocked" className="max-w-xl text-muted-foreground">
-        Can&apos;t delete: {contact.name} {usageText(usage.data)}. A party with bills or payments stays, so its account is kept.
+        Can&apos;t delete: {contact.name} {usageText(usage.data)}. A party with bills, payments or an opening balance stays, so its account is kept.
       </p>
     );
   }

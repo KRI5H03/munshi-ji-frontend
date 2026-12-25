@@ -57,7 +57,7 @@ export function usageText(u: ContactUsage): string {
   const n = (k: number, one: string) => `${k} ${one}${k === 1 ? "" : "s"}`;
   const rs = (p: number) => formatRupees(p).replace(/\.00$/, "");
   const bills = u.saleBills + u.purchaseBills;
-  const has = [bills > 0 ? n(bills, "bill") : "", u.payments > 0 ? n(u.payments, "payment") : ""].filter(Boolean);
+  const has = [bills > 0 ? n(bills, "bill") : "", u.payments > 0 ? n(u.payments, "payment") : "", u.openings > 0 ? "an opening balance" : ""].filter(Boolean);
   const parts = [`has ${has.join(" and ")}`, u.owesYou > 0 ? `owes ${rs(u.owesYou)}` : "", u.youOwe > 0 ? `you owe them ${rs(u.youOwe)}` : ""].filter(Boolean);
   return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }

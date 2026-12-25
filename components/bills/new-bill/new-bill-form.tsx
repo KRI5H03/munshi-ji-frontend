@@ -103,6 +103,8 @@ export function NewBillForm({ firmId, onFinished }: { firmId: string; onFinished
       // The list and today's totals change, and so does the stock of every item sold.
       void queryClient.invalidateQueries({ queryKey: keys.sales(firmId) });
       void queryClient.invalidateQueries({ queryKey: keys.items(firmId) });
+      void queryClient.invalidateQueries({ queryKey: keys.accounts(firmId) });
+      void queryClient.invalidateQueries({ queryKey: keys.contacts(firmId) });
       toast.success(`Bill ${invoice.invoiceNo} saved, ${formatRupees(invoice.grandTotal)}`);
       router.push(`/bills/${invoice.id}`);
     },

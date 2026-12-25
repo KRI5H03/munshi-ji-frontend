@@ -9,6 +9,7 @@ import { useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
 import { toast } from "sonner";
 import { ChosenParty, ContactOption, moveToNextField, newLineKey, useSaveShortcut } from "@/components/bills/new-bill/parts";
 import { TotalsPanel } from "@/components/bills/new-bill/totals-panel";
+import { BankSelect, useBankChoice } from "@/components/payments/mode-bank";
 import { PurchaseLines } from "@/components/purchases/purchase-lines";
 import { useUnsavedChanges } from "@/components/shell/navigation-guard";
 import { Card, Field, SelectField } from "@/components/ui/kit";
@@ -82,6 +83,8 @@ function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: (
   const { errors, isDirty } = formState;
   const lines = useFieldArray({ control, name: "lines" });
   const values = useWatch({ control }) as PurchaseFormValues;
+
+  const bank = useBankChoice(firmId, values.payMode);
 
   useUnsavedChanges(isDirty && !saved, onFinished);
 
@@ -182,7 +185,7 @@ function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: (
       onSubmit={form.handleSubmit(
         (v) => {
           setServerError(null);
-          save.mutate(toCreatePurchaseBody(v));
+          save.mutate(toCreatePurchaseBody(v, bank.bankId));
         },
         () => setServerError(null),
       )}
@@ -284,6 +287,7 @@ function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: (
                   ))}
                 </SelectField>
               )}
+              {values.paid === "yes" && <BankSelect choice={bank} className="mt-3" />}
             </fieldset>
           </div>
         </Card>

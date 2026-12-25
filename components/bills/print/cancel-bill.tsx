@@ -161,6 +161,8 @@ export function CancelBillButton({ firmId, invoice, movesStock }: { firmId: stri
             );
             void queryClient.invalidateQueries({ queryKey: keys.sales(firmId) });
             void queryClient.invalidateQueries({ queryKey: keys.items(firmId) });
+            void queryClient.invalidateQueries({ queryKey: keys.accounts(firmId) });
+            void queryClient.invalidateQueries({ queryKey: keys.contacts(firmId) });
             toast.success(`Bill ${cancelled.invoiceNo} cancelled.${movesStock ? " Its stock is back." : ""}`);
           }}
           onAlreadyCancelled={() => {

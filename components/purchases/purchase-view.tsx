@@ -275,7 +275,7 @@ function PurchaseViewLoaded({ firmId, id }: { firmId: string; id: string }) {
         >
           <span className="text-lg font-semibold">
             {paid && payment
-              ? `Paid on ${formatDate(payment.date)} by ${modeLabel(payment.mode)}`
+              ? `Paid on ${formatDate(payment.date)} by ${modeLabel(payment.mode)}${payment.bankName ? `, ${payment.bankName}` : ""}`
               : "Not paid yet"}
             {paid && isOwner && <span className="block text-base font-normal text-muted-foreground">To cancel this purchase, cancel its payment first.</span>}
           </span>
