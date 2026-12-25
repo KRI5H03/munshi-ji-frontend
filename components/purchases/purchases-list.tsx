@@ -145,7 +145,7 @@ export function PurchasesList() {
     body = (
       <ListMessage title="No purchases yet">
         <p className="text-muted-foreground">
-          Enter the bills your suppliers give you. Saving one adds its pieces to stock.
+          Enter the bills your suppliers give you.
         </p>
         <GuardedLink href="/purchases/new" className={btnPrimary}>
           <Plus className="size-5" aria-hidden />

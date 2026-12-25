@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { SearchSelect } from "@/components/ui/search-select";
 import { useFirmId } from "@/hooks/use-firm-id";
 import { useFreshForm } from "@/hooks/use-fresh-form";
+import { useTrackStock } from "@/hooks/use-track-stock";
 import { getProfile } from "@/lib/api/business";
 import { errorMessage, isApiError } from "@/lib/api/client";
 import { canBeBoughtFrom, listContacts } from "@/lib/api/contacts";
@@ -58,6 +59,7 @@ function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: (
     staleTime: 5 * 60_000,
   });
 
+  const trackStock = useTrackStock();
   const form = useForm<PurchaseFormValues>({
     resolver: zodResolver(purchaseSchema),
     defaultValues: {
@@ -387,7 +389,7 @@ function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: (
         saveLabel="Save purchase"
         emptyText={lines.fields.length ? "Fill in qty, rate and GST % to see the total." : "Add an item or raw material to see the total."}
         incompleteText={(n) => `${n === 1 ? "1 line is" : `${n} lines are`} not complete yet and not counted.`}
-        note="Saving adds item pieces to stock (raw material is not stocked) and opens the purchase. The saved purchase shows the final figures."
+        note={`Saving ${trackStock ? "adds item pieces to stock (raw material is not stocked) and " : ""}opens the purchase. The saved purchase shows the final figures.`}
         afterTotal={
           shipping ? (
             <p className="mt-3 flex items-baseline justify-between gap-4 border-t border-border pt-3 text-muted-foreground">

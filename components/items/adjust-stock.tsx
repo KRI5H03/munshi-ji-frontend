@@ -12,6 +12,7 @@ import { Field, btnOutline, btnPrimary } from "@/components/ui/kit";
 import { errorMessage, isApiError } from "@/lib/api/client";
 import { applyFieldErrors } from "@/lib/api/form-errors";
 import { adjustStock } from "@/lib/api/items";
+import { itemName, itemText } from "@/lib/item";
 import { keys } from "@/lib/query";
 import type { Item } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -59,7 +60,7 @@ function AdjustStockForm({ firmId, item, onDone }: { firmId: string; item: Item;
     onSuccess: (updated) => {
       queryClient.setQueryData(keys.item(firmId, updated.id), updated);
       void queryClient.invalidateQueries({ queryKey: keys.itemLists(firmId) });
-      toast.success(`${updated.description} (${updated.designNo}): stock is now ${updated.stockQty} ${unit}`);
+      toast.success(`${itemName(updated)}: stock is now ${updated.stockQty} ${unit}`);
       onDone();
     },
     onError: (error) => {
@@ -150,7 +151,7 @@ export function AdjustStockButton({ firmId, item, className }: { firmId: string;
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={`Adjust stock of ${item.description}, ${item.designNo}`}
+        aria-label={`Adjust stock of ${itemText(item, false)}`}
         className={cn(btnOutline, className)}
       >
         Adjust stock
@@ -160,7 +161,7 @@ export function AdjustStockButton({ firmId, item, className }: { firmId: string;
         title="Adjust stock"
         description={
           <>
-            {item.description}, <span className="num">{item.designNo}</span>
+            {itemText(item, false)}
           </>
         }
         onClose={() => setOpen(false)}

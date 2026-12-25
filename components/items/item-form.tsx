@@ -11,6 +11,7 @@ import { AdjustStockButton } from "@/components/items/adjust-stock";
 import { StockText } from "@/components/items/stock-badge";
 import { useUnsavedChanges } from "@/components/shell/navigation-guard";
 import { Card, Field, btnPrimary } from "@/components/ui/kit";
+import { useTrackStock } from "@/hooks/use-track-stock";
 import { errorMessage, isApiError } from "@/lib/api/client";
 import { applyFieldErrors } from "@/lib/api/form-errors";
 import { createItem, updateItem } from "@/lib/api/items";
@@ -45,6 +46,7 @@ export function ItemForm({
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const trackStock = useTrackStock();
   const [serverError, setServerError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
@@ -56,7 +58,7 @@ export function ItemForm({
   const save = useMutation({
     mutationFn: (values: ItemFormValues) => {
       const body = toItemBody(values);
-      if (!saved) return createItem({ ...body, openingStock: openingStock(values) });
+      if (!saved) return createItem({ ...body, openingStock: trackStock ? openingStock(values) : 0 });
       const changes = changedItemFields(body, saved);
       return Object.keys(changes).length ? updateItem(saved.id, changes) : Promise.resolve(saved);
     },
@@ -113,12 +115,12 @@ export function ItemForm({
           {...register("description")}
         />
         <Field
-          label="Design no."
+          label="Design no. (optional)"
           autoComplete="off"
           spellCheck={false}
           placeholder="e.g. BC-101"
           inputClassName="num"
-          hint="Each item needs its own design no."
+          hint="Leave blank if it has none. Two items cannot share one."
           error={errors.designNo?.message}
           {...register("designNo")}
         />
@@ -147,7 +149,7 @@ export function ItemForm({
           ))}
         </datalist>
 
-        {saved ? (
+        {!trackStock ? null : saved ? (
           <div>
             <p className="mb-2 font-medium">In stock</p>
             <div className="flex min-h-12 flex-wrap items-center gap-4 text-lg">

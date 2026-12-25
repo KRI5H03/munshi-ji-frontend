@@ -14,15 +14,11 @@ export const PROFILE_FIELDS = [
   "msmeUdhyamNo",
   "branchAddress",
   "jurisdiction",
-  "bankName",
-  "bankAccountNo",
-  "ifsc",
-  "bankBranch",
   "termsText",
 ] as const satisfies readonly (keyof ProfileFormValues)[];
 
 /** Fields the API checks for a format; once saved they cannot be emptied (an empty value fails the check). */
-const FORMATTED: (keyof ProfileFormValues)[] = ["phone", "pan", "bankAccountNo", "ifsc"];
+const FORMATTED: (keyof ProfileFormValues)[] = ["phone", "pan"];
 
 const digits = (v: string) => v.replace(/\s/g, "");
 
@@ -45,20 +41,6 @@ export function profileSchema(saved: Business) {
     msmeUdhyamNo: z.string().trim().max(30, "At most 30 characters"),
     branchAddress: z.string().trim().max(500, "At most 500 characters"),
     jurisdiction: z.string().trim().max(100, "At most 100 characters"),
-    bankName: z.string().trim().max(100, "At most 100 characters"),
-    bankAccountNo: optionalFormat(
-      "bankAccountNo",
-      "Account no.",
-      (v) => /^\d{9,18}$/.test(digits(v)),
-      "Account no. is 9 to 18 digits",
-    ),
-    ifsc: optionalFormat(
-      "ifsc",
-      "IFSC",
-      (v) => /^[A-Z]{4}0[A-Z0-9]{6}$/.test(v.toUpperCase()),
-      "An IFSC looks like SBIN0001234",
-    ),
-    bankBranch: z.string().trim().max(100, "At most 100 characters"),
     termsText: z.string().trim().max(2000, "At most 2,000 characters"),
   });
 }
@@ -72,10 +54,6 @@ export function profileDefaults(b: Business): ProfileFormValues {
     msmeUdhyamNo: b.msmeUdhyamNo ?? "",
     branchAddress: b.branchAddress ?? "",
     jurisdiction: b.jurisdiction ?? "",
-    bankName: b.bankName ?? "",
-    bankAccountNo: b.bankAccountNo ?? "",
-    ifsc: b.ifsc ?? "",
-    bankBranch: b.bankBranch ?? "",
     termsText: b.termsText ?? "",
   };
 }
@@ -90,10 +68,6 @@ function clean(v: ProfileFormValues): ProfileFormValues {
     msmeUdhyamNo: v.msmeUdhyamNo.trim().toUpperCase(),
     branchAddress: v.branchAddress.trim(),
     jurisdiction: v.jurisdiction.trim(),
-    bankName: v.bankName.trim(),
-    bankAccountNo: digits(v.bankAccountNo),
-    ifsc: v.ifsc.trim().toUpperCase(),
-    bankBranch: v.bankBranch.trim(),
     termsText: v.termsText.trim(),
   };
 }

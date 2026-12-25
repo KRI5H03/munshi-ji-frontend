@@ -8,8 +8,10 @@ import { Trash2 } from "lucide-react";
 import type { UseFormRegisterReturn } from "react-hook-form";
 import { Card, Field, btnOutline } from "@/components/ui/kit";
 import { SearchSelect } from "@/components/ui/search-select";
+import { useTrackStock } from "@/hooks/use-track-stock";
 import { listItems } from "@/lib/api/items";
 import { parseQty, parseRupees } from "@/lib/bill/parse";
+import { itemMeta, itemText } from "@/lib/item";
 import { formatBp, formatPaise } from "@/lib/money";
 import { keys } from "@/lib/query";
 import type { BillLineValues } from "@/lib/schemas/sale";
@@ -33,6 +35,7 @@ export function ContactOption({ contact }: { contact: Contact }) {
 }
 
 export function ItemOption({ item }: { item: Item }) {
+  const trackStock = useTrackStock();
   const level = stockLevel(item.stockQty);
   const out = level === "out";
   const low = level === "low";
@@ -41,17 +44,19 @@ export function ItemOption({ item }: { item: Item }) {
       <span className="min-w-0">
         <span className="block text-lg font-bold">{item.description}</span>
         <span className="num block text-muted-foreground">
-          {item.designNo}, HSN {item.hsnCode}
+          {itemMeta(item, false)}
         </span>
       </span>
-      <span
-        className={cn(
-          "num shrink-0 text-right whitespace-nowrap",
-          out ? "font-semibold text-destructive" : low ? "font-semibold text-amber-800" : "text-muted-foreground",
-        )}
-      >
-        {out ? "Out of stock" : `${item.stockQty} ${item.unit.toLowerCase()} in stock`}
-      </span>
+      {trackStock && (
+        <span
+          className={cn(
+            "num shrink-0 text-right whitespace-nowrap",
+            out ? "font-semibold text-destructive" : low ? "font-semibold text-amber-800" : "text-muted-foreground",
+          )}
+        >
+          {out ? "Out of stock" : `${item.stockQty} ${item.unit.toLowerCase()} in stock`}
+        </span>
+      )}
     </span>
   );
 }
@@ -159,6 +164,7 @@ export function ItemLines({
   canPickOutOfStock: boolean;
   removeLabel: (item: Item) => string;
 }) {
+  const trackStock = useTrackStock();
   return (
     <Card className="@container p-0 sm:p-0">
       <h2 className="sr-only">Items</h2>
@@ -199,7 +205,7 @@ export function ItemLines({
               <div className="col-span-3 min-w-0 @2xl:col-span-1 @2xl:pt-1">
                 <p className="text-lg font-bold">{field.item.description}</p>
                 <p className="num text-muted-foreground">
-                  {field.item.designNo}, HSN {field.item.hsnCode}, {field.item.stockQty} in stock
+                  {itemMeta(field.item, trackStock)}
                 </p>
               </div>
               <Field
@@ -253,8 +259,8 @@ export function ItemLines({
             queryKey={(s) => keys.itemsSearch(firmId, s)}
             fetch={listItems}
             getKey={(i) => i.id}
-            getText={(i) => `${i.description}, ${i.designNo}, ${i.stockQty} in stock`}
-            isDisabled={canPickOutOfStock ? undefined : (i) => i.stockQty <= 0}
+            getText={(i) => itemText(i, trackStock)}
+            isDisabled={canPickOutOfStock || !trackStock ? undefined : (i) => i.stockQty <= 0}
             renderOption={(i) => <ItemOption item={i} />}
             onSelect={onAdd}
             emptyText={(s) => (s ? `No item matches “${s}”` : "No items yet. Add one under Items.")}

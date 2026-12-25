@@ -12,6 +12,7 @@ import { MarkPaidButton } from "@/components/payments/mark-paid";
 import { modeLabel } from "@/lib/api/payments";
 import { Card, btnOutline } from "@/components/ui/kit";
 import { ListError } from "@/components/ui/list-states";
+import { useTrackStock } from "@/hooks/use-track-stock";
 import { useFirmId } from "@/hooks/use-firm-id";
 import { isApiError } from "@/lib/api/client";
 import { getPurchase } from "@/lib/api/purchases";
@@ -102,12 +103,8 @@ function Details({ data }: { data: PurchaseDetail }) {
   );
 }
 
-/** Item lines moved stock; raw-material lines did not. */
-export function hasItemLines(data: PurchaseDetail): boolean {
-  return data.lines.some((l) => l.itemId !== null);
-}
-
 function Lines({ data }: { data: PurchaseDetail }) {
+  const showStock = useTrackStock() && data.stockMoved;
   const itemPieces = data.lines.reduce((sum, l) => (l.itemId === null ? sum : sum + l.qtyMilli / 1000), 0);
   return (
     <Card className="overflow-hidden p-0 sm:p-0">
@@ -143,7 +140,7 @@ function Lines({ data }: { data: PurchaseDetail }) {
               </tr>
             ))}
           </tbody>
-          {hasItemLines(data) && (
+          {showStock && (
             <tfoot className="border-t border-border">
               <tr>
                 <td className="px-6 py-3" />
@@ -214,6 +211,7 @@ function Totals({ data }: { data: PurchaseDetail }) {
 }
 
 function PurchaseViewLoaded({ firmId, id }: { firmId: string; id: string }) {
+  const trackStock = useTrackStock();
   const isOwner = currentBusiness(useSession())?.role === "owner";
   const purchase = useQuery({ queryKey: keys.purchase(firmId, id), queryFn: ({ signal }) => getPurchase(id, signal) });
 
@@ -261,7 +259,7 @@ function PurchaseViewLoaded({ firmId, id }: { firmId: string; id: string }) {
         </div>
         {isOwner && !cancelled && !paid && (
           <div className="flex flex-wrap items-center gap-3">
-            <CancelPurchaseButton firmId={firmId} invoice={invoice} movesStock={hasItemLines(purchase.data)} />
+            <CancelPurchaseButton firmId={firmId} invoice={invoice} movesStock={trackStock && purchase.data.stockMoved} />
           </div>
         )}
       </div>
@@ -302,7 +300,7 @@ function PurchaseViewLoaded({ firmId, id }: { firmId: string; id: string }) {
           <span>
             Cancelled on {cancelledOn(invoice.cancelledAt)}
             {invoice.cancelReason ? `. Reason: ${invoice.cancelReason}` : ""}.
-            {hasItemLines(purchase.data) && " Its item pieces were taken back out of stock."}
+            {trackStock && purchase.data.stockMoved && " Its item pieces were taken back out of stock."}
           </span>
         </p>
       )}

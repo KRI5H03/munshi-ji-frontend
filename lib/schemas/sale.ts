@@ -59,7 +59,8 @@ const line = z.object({
   rate: fieldCheck(rateProblem),
 });
 
-export const billSchema = z
+/** `trackStock`: Firm settings. Off = no stock check, like the server. */
+export const billSchemaFor = (trackStock: boolean) => z
   .object({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose the bill date"),
     billedTo: z.custom<Contact | null>().refine((c) => c !== null, "Choose a customer"),
@@ -76,6 +77,7 @@ export const billSchema = z
       ctx.addIssue({ code: "custom", path: ["discounts", 0], message: "Fill discount 1 first" });
     }
     // The server refuses a bill that sells more than is in stock; say so before saving.
+    if (!trackStock) return;
     for (const problem of stockProblems(bill.lines)) {
       ctx.addIssue({ code: "custom", path: ["lines", problem.index, "qty"], message: problem.message });
     }
@@ -93,10 +95,10 @@ export function stockProblems(lines: BillLineValues[]): { index: number; message
   });
   return [...wanted.values()]
     .filter((w) => w.qty > w.item.stockQty)
-    .map((w) => ({ index: w.last, message: `Only ${w.item.stockQty} left of ${w.item.designNo}` }));
+    .map((w) => ({ index: w.last, message: `Only ${w.item.stockQty} left of ${w.item.designNo || w.item.description}` }));
 }
 
-/** Call only with values that passed billSchema. */
+/** Call only with values that passed the bill schema. */
 export function toCreateSaleBody(values: BillFormValues): CreateSaleBody {
   const text = (value: string) => value.trim() || undefined;
   return {

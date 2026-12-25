@@ -128,7 +128,7 @@ export function CancelReasonForm<T>({
 }
 
 /** "Cancel bill" with a dialog asking for the reason. Only offered to the firm's owner. */
-export function CancelBillButton({ firmId, invoice }: { firmId: string; invoice: Invoice }) {
+export function CancelBillButton({ firmId, invoice, movesStock }: { firmId: string; invoice: Invoice; movesStock: boolean }) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   return (
@@ -142,7 +142,7 @@ export function CancelBillButton({ firmId, invoice }: { firmId: string; invoice:
         description={
           <>
             {invoice.billedToName}, <span className="num">{formatRupees(invoice.grandTotal)}</span>. The bill keeps
-            its number and stays in the list marked cancelled. Its stock goes back, and the customer’s account gets a
+            its number and stays in the list marked cancelled. {movesStock && "Its stock goes back. "}The customer’s account gets a
             matching credit. This cannot be undone.
           </>
         }
@@ -161,7 +161,7 @@ export function CancelBillButton({ firmId, invoice }: { firmId: string; invoice:
             );
             void queryClient.invalidateQueries({ queryKey: keys.sales(firmId) });
             void queryClient.invalidateQueries({ queryKey: keys.items(firmId) });
-            toast.success(`Bill ${cancelled.invoiceNo} cancelled. Its stock is back.`);
+            toast.success(`Bill ${cancelled.invoiceNo} cancelled.${movesStock ? " Its stock is back." : ""}`);
           }}
           onAlreadyCancelled={() => {
             void queryClient.invalidateQueries({ queryKey: keys.sale(firmId, invoice.id) });

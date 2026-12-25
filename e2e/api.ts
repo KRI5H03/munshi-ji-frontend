@@ -1,5 +1,6 @@
 // Small API client for setting up fake data and reading back what was saved.
 import { readFileSync } from "node:fs";
+import type { Page } from "@playwright/test";
 import { API_URL } from "./env";
 
 export type Login = {
@@ -24,13 +25,14 @@ export async function request<T>(method: string, path: string, body?: unknown, t
 export class Api {
   readonly token: string;
   readonly biz: string;
-  constructor() {
+  /** `biz`: another firm of the same login (see ownFirm). */
+  constructor(biz?: string) {
     const state = JSON.parse(readFileSync(SESSION_FILE, "utf8")) as {
       origins: { localStorage: { name: string; value: string }[] }[];
     };
     const session = JSON.parse(state.origins[0].localStorage[0].value) as { token: string; businessId: string };
     this.token = session.token;
-    this.biz = session.businessId;
+    this.biz = biz ?? session.businessId;
   }
   get<T>(path: string) {
     return request<T>("GET", path, undefined, this.token, this.biz);
@@ -38,6 +40,32 @@ export class Api {
   post<T>(path: string, body: unknown) {
     return request<T>("POST", path, body, this.token, this.biz);
   }
+  patch<T>(path: string, body: unknown) {
+    return request<T>("PATCH", path, body, this.token, this.biz);
+  }
+  put<T>(path: string, body: unknown) {
+    return request<T>("PUT", path, body, this.token, this.biz);
+  }
+}
+
+/**
+ * A fresh firm for one test, opened in its browser: for tests that change firm settings (stock
+ * switch, banks), so tests running at the same time do not see the change.
+ */
+export async function ownFirm(page: Page, name: string): Promise<Api> {
+  const main = new Api();
+  const { business } = await main.post<{ business: { id: string } }>("/businesses", { name, gstin: fakeGstin("09"), address: "12 Hing Ki Mandi, Agra" });
+  await page.addInitScript(
+    ([id, firm]) => {
+      const key = "munshi-ji.session";
+      const s = JSON.parse(localStorage.getItem(key) ?? "null");
+      if (!s || s.businessId === id) return;
+      s.businesses.push({ id, name: firm, role: "owner", isDefault: false });
+      localStorage.setItem(key, JSON.stringify({ ...s, businessId: id }));
+    },
+    [business.id, name] as const,
+  );
+  return new Api(business.id);
 }
 
 /** A unique, recognisable marker for this test's fake data. */

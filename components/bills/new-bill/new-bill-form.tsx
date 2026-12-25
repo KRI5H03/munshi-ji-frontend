@@ -20,6 +20,7 @@ import { TotalsPanel } from "@/components/bills/new-bill/totals-panel";
 import { useUnsavedChanges } from "@/components/shell/navigation-guard";
 import { Card, Field } from "@/components/ui/kit";
 import { SearchSelect } from "@/components/ui/search-select";
+import { useTrackStock } from "@/hooks/use-track-stock";
 import { getProfile } from "@/lib/api/business";
 import { errorMessage, isApiError } from "@/lib/api/client";
 import { canBeBilled, listContacts } from "@/lib/api/contacts";
@@ -31,7 +32,7 @@ import { keys } from "@/lib/query";
 import {
   MAX_LINES,
   billFieldFor,
-  billSchema,
+  billSchemaFor,
   discountProblem,
   stockProblems,
   toCreateSaleBody,
@@ -55,8 +56,9 @@ export function NewBillForm({ firmId, onFinished }: { firmId: string; onFinished
     staleTime: 5 * 60_000,
   });
 
+  const trackStock = useTrackStock();
   const form = useForm<BillFormValues>({
-    resolver: zodResolver(billSchema),
+    resolver: zodResolver(billSchemaFor(trackStock)),
     defaultValues: {
       date: todayIso(),
       billedTo: null,
@@ -123,7 +125,7 @@ export function NewBillForm({ firmId, onFinished }: { firmId: string; onFinished
   // ---- Live preview, integer maths only ----
   const interState = Boolean(values.billedTo && profile.data && values.billedTo.stateCode !== profile.data.stateCode);
   const { preview, completeLines, lineRate, dateHasNoRule } = livePreview(values, interState);
-  const liveStock = new Map(stockProblems(values.lines).map((p) => [p.index, p.message]));
+  const liveStock = new Map((trackStock ? stockProblems(values.lines) : []).map((p) => [p.index, p.message]));
 
   function chooseCustomer(contact: Contact) {
     setValue("billedTo", contact, { shouldDirty: true });

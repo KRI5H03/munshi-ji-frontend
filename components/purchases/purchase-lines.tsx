@@ -10,9 +10,11 @@ import { ItemOption } from "@/components/bills/new-bill/parts";
 import { Card, Field, SelectField, btnOutline } from "@/components/ui/kit";
 import { SearchSelect } from "@/components/ui/search-select";
 import { PURCHASE_GST_RATES_BP } from "@/lib/api/purchases";
+import { useTrackStock } from "@/hooks/use-track-stock";
 import { listItems } from "@/lib/api/items";
 import { purchaseLineGross } from "@/lib/bill/calc";
 import { parseRupees } from "@/lib/bill/parse";
+import { itemMeta, itemText } from "@/lib/item";
 import { formatBp, formatPaise } from "@/lib/money";
 import { keys } from "@/lib/query";
 import {
@@ -144,6 +146,7 @@ export function PurchaseLines({
   onAddItem: (item: Item) => void;
   onAddRawMaterial: () => void;
 }) {
+  const trackStock = useTrackStock();
   const addError = errors.lines?.message ?? errors.lines?.root?.message;
   return (
     <Card className="@container p-0 sm:p-0">
@@ -187,7 +190,7 @@ export function PurchaseLines({
                     <div className="min-w-0">
                       <p className="text-lg font-bold">{line.item.description}</p>
                       <p className="num text-muted-foreground">
-                        {line.item.designNo}, HSN {line.item.hsnCode}, {line.item.stockQty} {line.item.unit.toLowerCase()} in stock
+                        {itemMeta(line.item, trackStock)}
                       </p>
                     </div>
                     <button type="button" tabIndex={-1} onClick={() => onPickItem(index, null)} className={cn(btnOutline, "h-10")}>
@@ -203,7 +206,7 @@ export function PurchaseLines({
                     queryKey={(s) => keys.itemsSearch(firmId, s)}
                     fetch={listItems}
                     getKey={(i) => i.id}
-                    getText={(i) => `${i.description}, ${i.designNo}, ${i.stockQty} in stock`}
+                    getText={(i) => itemText(i, trackStock)}
                     renderOption={(i) => <ItemOption item={i} />}
                     onSelect={(i) => onPickItem(index, i)}
                     emptyText={(s) => (s ? `No item matches “${s}”` : "No items yet. Add one under Items.")}
@@ -304,7 +307,7 @@ export function PurchaseLines({
               queryKey={(s) => keys.itemsSearch(firmId, s)}
               fetch={listItems}
               getKey={(i) => i.id}
-              getText={(i) => `${i.description}, ${i.designNo}, ${i.stockQty} in stock`}
+              getText={(i) => itemText(i, trackStock)}
               renderOption={(i) => <ItemOption item={i} />}
               onSelect={onAddItem}
               emptyText={(s) => (s ? `No item matches “${s}”` : "No items yet. Add one under Items.")}

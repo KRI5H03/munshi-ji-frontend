@@ -27,6 +27,8 @@ export type Business = {
   msmeUdhyamNo: string | null;
   branchAddress: string | null;
   jurisdiction: string | null;
+  trackStock: boolean;
+  /** The bank that prints on bills (a copy; change it in the bank list). */
   bankName: string | null;
   bankAccountNo: string | null;
   ifsc: string | null;
@@ -34,6 +36,16 @@ export type Business = {
   termsText: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+/** One of the firm's own banks. */
+export type Bank = {
+  id: string;
+  name: string;
+  branch: string | null;
+  accountNo: string | null;
+  ifsc: string | null;
+  printOnBills: boolean;
 };
 
 export type ContactType = "customer" | "supplier" | "both";
@@ -60,7 +72,7 @@ export type Item = {
   businessId: string;
   description: string;
   hsnCode: string;
-  designNo: string;
+  designNo: string | null;
   unit: string;
   stockQty: number;
   deletedAt: string | null;
@@ -154,7 +166,7 @@ export type InvoiceLine = {
   itemId: string;
   description: string;
   hsnCode: string;
-  designNo: string;
+  designNo: string | null;
   unit: string;
   qty: number;
   rate: number;
@@ -193,6 +205,8 @@ export type SaleDetail = {
   invoice: Invoice;
   lines: InvoiceLine[];
   taxSummary: TaxRow[];
+  /** False when it was saved with stock tracking off. */
+  stockMoved: boolean;
 };
 
 /** One light row from GET /api/purchases. */
@@ -233,6 +247,7 @@ export type PurchaseDetail = {
   invoice: PurchaseInvoice;
   lines: PurchaseLine[];
   taxSummary: TaxRow[];
+  stockMoved: boolean;
   /** The active payment if paid, else the latest cancelled one, else null. */
   payment: Payment | null;
 };
