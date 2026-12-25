@@ -16,7 +16,7 @@ async function sale(api: Api, c: Contact, itemId: string, date: string, qty = 1)
 
 for (const i of pagingRuns) {
   test.describe(`paging #${i + 1}`, () => {
-    test("bills: pages of 50 with the total; Back from a bill returns to the same page; search finds an old bill", async ({ page }) => {
+    test("bills: pages of 50 with the total; Back from a bill returns to the same page; search finds an old bill", { tag: ["@paging", "@sales"] }, async ({ page }) => {
       const api = new Api();
       const t = tag(`PG${i}`);
       const cust = await makeContact(api, { name: `${t} CUST`, contactType: "customer", city: "Agra", stateCode: "09" });
@@ -61,7 +61,7 @@ for (const i of pagingRuns) {
       await expect(page.getByLabel("Search bills")).toHaveValue(old.invoiceNo);
     });
 
-    test("customers and items: search and filter on the server, paged, kept in the URL", async ({ page }) => {
+    test("customers and items: search and filter on the server, paged, kept in the URL", { tag: ["@paging", "@customers", "@items"] }, async ({ page }) => {
       const api = new Api();
       const t = tag(`PC${i}`);
       // 53 parties with the tag: every 4th a supplier. 52 items with the tag.
@@ -99,7 +99,7 @@ for (const i of pagingRuns) {
       await expect(page.getByText(/Showing the first/)).toHaveCount(0);
     });
 
-    test("party page: cards side by side, one tab bar, each tab paged; Back keeps tab and page", async ({ page }) => {
+    test("party page: cards side by side, one tab bar, each tab paged; Back keeps tab and page", { tag: ["@paging", "@customers"] }, async ({ page }) => {
       const api = new Api();
       const t = tag(`PP${i}`);
       const item = await makeItem(api, `${t} KURTA`, 500);

@@ -4,7 +4,7 @@ import { runs } from "./repeat";
 
 for (const i of runs) {
   test.describe(`customers filter #${i + 1}`, () => {
-    test("All / Customers / Suppliers, with Both in each; columns name, city, owed", async ({ page }) => {
+    test("All / Customers / Suppliers, with Both in each; columns name, city, owed", { tag: "@customers" }, async ({ page }) => {
       const api = new Api();
       const t = tag(`CF${i}`);
       // A different mix each run.

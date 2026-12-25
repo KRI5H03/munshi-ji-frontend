@@ -37,7 +37,7 @@ async function saved(api: Api, id: string) {
 
 for (const i of runs) {
   test.describe(`GST cases #${i + 1}`, () => {
-    test("a) no supplier: not locked, items as per rule, raw material needs a rate", async ({ page }) => {
+    test("a) no supplier: not locked, items as per rule, raw material needs a rate", { tag: ["@gst", "@purchases"] }, async ({ page }) => {
       const s = await setup(i);
       await page.goto("/purchases/new");
       // The page starts in the supplier search with its list open; close it, as a person would.
@@ -59,7 +59,7 @@ for (const i of runs) {
       expect((await saved(s.api, id)).invoice.grandTotal).toBe(before);
     });
 
-    test("b) supplier with GSTIN: unlocked, picked rates count", async ({ page }) => {
+    test("b) supplier with GSTIN: unlocked, picked rates count", { tag: ["@gst", "@purchases"] }, async ({ page }) => {
       const s = await setup(i);
       await page.goto("/purchases/new");
       await chooseSupplier(page, s.withGstin);
@@ -80,7 +80,7 @@ for (const i of runs) {
       if (pickRate) expect(doc.lines[0].gstRateBp).toBe(Number(pickRate.replace("%", "")) * 100);
     });
 
-    test("c) supplier without GSTIN: every line locked at 0% with the note", async ({ page }) => {
+    test("c) supplier without GSTIN: every line locked at 0% with the note", { tag: ["@gst", "@purchases"] }, async ({ page }) => {
       const s = await setup(i);
       await page.goto("/purchases/new");
       await chooseSupplier(page, s.noGstin);
@@ -95,7 +95,7 @@ for (const i of runs) {
       expect(doc.lines.map((l) => l.gstRateBp)).toEqual([0, 0]);
     });
 
-    test("d) switching b->c->b (odd runs then ->c again): choices come back, saved = shown", async ({ page }) => {
+    test("d) switching b->c->b (odd runs then ->c again): choices come back, saved = shown", { tag: ["@gst", "@purchases"] }, async ({ page }) => {
       const s = await setup(i);
       const endsLocked = i % 2 === 1; // even runs end on b, odd runs end on c
       await page.goto("/purchases/new");

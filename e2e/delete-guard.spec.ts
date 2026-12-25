@@ -20,7 +20,7 @@ const rupees = (p: number) => `₹${new Intl.NumberFormat("en-IN").format(p / 10
 
 for (const i of runs) {
   test.describe(`delete guard #${i + 1}`, () => {
-    test("a party with bills: no Delete on Edit, reason shown; API says 409 CONTACT_IN_USE", async ({ page }) => {
+    test("a party with bills: no Delete on Edit, reason shown; API says 409 CONTACT_IN_USE", { tag: "@customers" }, async ({ page }) => {
       const api = new Api();
       const t = tag(`DG${i}`);
       const c = await makeContact(api, { name: `${t} CUST`, contactType: "customer", city: "Agra", stateCode: "09" });
@@ -39,7 +39,7 @@ for (const i of runs) {
       await expect(page.getByRole("button", { name: "Delete customer" })).toHaveCount(0);
     });
 
-    test("a bill made while Edit is open: Delete is refused with the server's message", async ({ page }) => {
+    test("a bill made while Edit is open: Delete is refused with the server's message", { tag: "@customers" }, async ({ page }) => {
       const api = new Api();
       const t = tag(`DR${i}`);
       const c = await makeContact(api, { name: `${t} CUST`, contactType: "customer", city: "Agra", stateCode: "09" });
@@ -62,7 +62,7 @@ for (const i of runs) {
       expect((await raw(api, "GET", `/contacts/${c.id}`)).code).toBe("CONTACT_NOT_FOUND");
     });
 
-    test("impossible dates are refused with 400 on sales, purchases and payments", async () => {
+    test("impossible dates are refused with 400 on sales, purchases and payments", { tag: ["@sales", "@purchases", "@payments"] }, async () => {
       const api = new Api();
       const t = tag(`DT${i}`);
       const c = await makeContact(api, { name: `${t} BOTH`, contactType: "both", city: "Agra", stateCode: "09" });

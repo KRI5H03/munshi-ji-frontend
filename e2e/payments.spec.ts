@@ -52,7 +52,7 @@ async function expectBillStates(page: Page, side: Side) {
 
 for (const i of runs) {
   test.describe(`payments #${i + 1}`, () => {
-    test("customer: receive payment clears oldest bills first; statement; cancel re-opens them", async ({ page }) => {
+    test("customer: receive payment clears oldest bills first; statement; cancel re-opens them", { tag: "@payments" }, async ({ page }) => {
       const api = new Api();
       const t = tag(`PAY${i}`);
       const customer = await makeContact(api, { name: `${t} CUST`, contactType: "customer", city: "Agra", stateCode: "09" });
@@ -141,7 +141,7 @@ for (const i of runs) {
       expect((await account(api, customer.id)).asCustomer!.owed).toBe(total);
     });
 
-    test("supplier: Paid on the form, Mark as paid, a paid bill cannot be cancelled", async ({ page }) => {
+    test("supplier: Paid on the form, Mark as paid, a paid bill cannot be cancelled", { tag: ["@payments", "@purchases"] }, async ({ page }) => {
       const api = new Api();
       const t = tag(`SPAY${i}`);
       const supplier = await makeContact(api, { name: `${t} SUP`, contactType: i % 2 ? "both" : "supplier", city: "Surat", gstin: fakeGstin("09") });
@@ -207,7 +207,7 @@ for (const i of runs) {
       expect((await account(api, supplier.id)).asSupplier!.owed).toBe(unpaid.grandTotal);
     });
 
-    test("customers list: owed shown, red only for customers unpaid over 60 days", async ({ page }) => {
+    test("customers list: owed shown, red only for customers unpaid over 60 days", { tag: ["@payments", "@customers"] }, async ({ page }) => {
       const api = new Api();
       const t = tag(`OD${i}`);
       const item = await makeItem(api, `${t} KURTA`, 20);
