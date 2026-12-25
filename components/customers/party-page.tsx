@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Printer } from "lucide-react";
+import { FileSpreadsheet, Pencil, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { BackLink } from "@/components/shell/back-link";
 import { GuardedLink } from "@/components/shell/navigation-guard";
@@ -12,23 +12,24 @@ import { Card, btnOutline } from "@/components/ui/kit";
 import { ListError, NoSuchPage } from "@/components/ui/list-states";
 import { OrderToggle } from "@/components/ui/order-toggle";
 import { Pager } from "@/components/ui/pager";
-import { CancelPaymentButton } from "@/components/payments/cancel-payment";
 import { MarkPaidButton } from "@/components/payments/mark-paid";
 import { OpeningBalance } from "@/components/payments/opening-balance";
 import { ReceivePaymentButton } from "@/components/payments/receive-payment";
+import { StatementPrintHeader, StatementRange, StatementTable } from "@/components/customers/statement";
 import { useFirmId } from "@/hooks/use-firm-id";
 import { useListUrl } from "@/hooks/use-list-url";
 import { errorMessage, isApiError } from "@/lib/api/client";
+import { getProfile } from "@/lib/api/business";
 import { getAccount, type AccountQuery } from "@/lib/api/payments";
-import { formatDate, formatPaise, formatRupees } from "@/lib/money";
+import { formatDate, formatRupees } from "@/lib/money";
 import { sortFromUrl } from "@/lib/paging";
 import { STATE_LABEL } from "@/lib/payments";
 import { keys } from "@/lib/query";
+import { SHEET_WIDTHS, statementFilename, statementSheet } from "@/lib/statement";
+import { downloadXlsx, makeXlsx } from "@/lib/xlsx";
 import { currentBusiness, useSession } from "@/lib/session";
 import type {
-  Account,
   AccountBill,
-  AccountPayment,
   AccountSide,
   AccountSideName,
   AccountTab,
@@ -150,90 +151,6 @@ function BillsTable({ firmId, rows, which, contact }: { firmId: string; rows: Ac
   );
 }
 
-/** Busy-style balance: amount with Dr (they owe us) or Cr (we owe them / advance). */
-function drCr(balance: number): string {
-  if (balance === 0) return "0.00";
-  return `${formatPaise(Math.abs(balance))} ${balance > 0 ? "Dr" : "Cr"}`;
-}
-
-function StatementTable({
-  firmId,
-  rows,
-  payments,
-  totals,
-  which,
-  isOwner,
-  newestFirst,
-}: {
-  firmId: string;
-  rows: StatementRow[];
-  payments: AccountPayment[];
-  totals: NonNullable<Account["totals"]>;
-  which: AccountSideName;
-  isOwner: boolean;
-  newestFirst: boolean;
-}) {
-  const payById = new Map(payments.map((p) => [p.id, p]));
-  // A payment's Cancel button sits on its first line in date order (the money line, not its kasar line).
-  const buttonRow = new Map<string, number>();
-  const order = newestFirst ? rows.map((_, i) => rows.length - 1 - i) : rows.map((_, i) => i);
-  for (const i of order) {
-    const id = rows[i]!.paymentId;
-    if (id && !buttonRow.has(id)) buttonRow.set(id, i);
-  }
-  const cancelFor = (r: StatementRow, i: number) => {
-    if (!isOwner || !r.paymentId || buttonRow.get(r.paymentId) !== i) return null;
-    const p = payById.get(r.paymentId);
-    if (!p || p.status !== "active") return null;
-    const what = p.receiptNo ? `receipt ${p.receiptNo}` : p.billNo ? `payment for bill ${p.billNo}` : "payment towards opening balance";
-    return <CancelPaymentButton compact firmId={firmId} payment={p} what={what} />;
-  };
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left" aria-label="Statement">
-        <thead className="border-b border-border text-muted-foreground">
-          <tr>
-            <th className="py-2 pr-4 font-semibold">Date</th>
-            <th className="px-4 py-2 font-semibold">Particulars</th>
-            <th className="px-4 py-2 text-right font-semibold">Debit</th>
-            <th className="px-4 py-2 text-right font-semibold">Credit</th>
-            <th className="px-4 py-2 text-right font-semibold">Balance</th>
-            {isOwner && (
-              <th className="no-print py-2 pl-2">
-                <span className="sr-only">Cancel</span>
-              </th>
-            )}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
-          {rows.map((r, i) => (
-            <tr key={i}>
-              <td className="num py-2 pr-4 whitespace-nowrap">{formatDate(r.date)}</td>
-              <td className="px-4 py-2">{r.particulars}</td>
-              <td className="num px-4 py-2 text-right whitespace-nowrap">{r.debit ? formatPaise(r.debit) : ""}</td>
-              <td className="num px-4 py-2 text-right whitespace-nowrap">{r.credit ? formatPaise(r.credit) : ""}</td>
-              <td className="num px-4 py-2 text-right whitespace-nowrap">{drCr(r.balance)}</td>
-              {isOwner && <td className="no-print py-1 pl-2 text-right">{cancelFor(r, i)}</td>}
-            </tr>
-          ))}
-        </tbody>
-        <tfoot className="border-t-2 border-border font-bold">
-          <tr>
-            <td className="py-2 pr-4" />
-            <td className="px-4 py-2">Total</td>
-            <td className="num px-4 py-2 text-right">{formatPaise(totals.debit)}</td>
-            <td className="num px-4 py-2 text-right">{formatPaise(totals.credit)}</td>
-            <td className="num px-4 py-2 text-right" data-testid={`${which}-closing`}>
-              {drCr(totals.closing)}
-            </td>
-            {isOwner && <td className="no-print" />}
-          </tr>
-        </tfoot>
-      </table>
-    </div>
-  );
-}
-
 /** A "both" party keeps two ledgers; the Statement shows one at a time. */
 function SideSwitch({ value, onChange }: { value: AccountSideName; onChange: (s: AccountSideName) => void }) {
   return (
@@ -281,11 +198,15 @@ function PartyLoaded({ firmId, id }: { firmId: string; id: string }) {
   const isOwner = currentBusiness(useSession())?.role === "owner";
   const queryClient = useQueryClient();
   const url = useListUrl();
+  const tab = tabFromUrl(url.get("tab"));
   const q: AccountQuery = {
-    tab: tabFromUrl(url.get("tab")),
+    tab,
     side: sideFromUrl(url.get("side")),
-    sort: sortFromUrl(url.get("sort")),
+    // A ledger always reads top to bottom, oldest first.
+    sort: tab === "statement" ? "oldest" : sortFromUrl(url.get("sort")),
     page: url.page,
+    from: url.get("from") || undefined,
+    to: url.get("to") || undefined,
   };
   const account = useQuery({
     queryKey: keys.account(firmId, id, q),
@@ -293,9 +214,11 @@ function PartyLoaded({ firmId, id }: { firmId: string; id: string }) {
     placeholderData: keepPreviousData,
   });
 
-  // Print: the whole statement, oldest first (a printed ledger reads top to bottom), then the print dialog.
+  const firm = useQuery({ queryKey: keys.profile(firmId), queryFn: ({ signal }) => getProfile(signal), staleTime: 5 * 60_000 });
+
+  // Print and Excel: every line of the dates shown, not only this page.
   const [printRows, setPrintRows] = useState<StatementRow[] | null>(null);
-  const [printing, setPrinting] = useState(false);
+  const [preparing, setPreparing] = useState<"print" | "excel" | null>(null);
   useEffect(() => {
     if (!printRows) return;
     const done = () => setPrintRows(null);
@@ -342,32 +265,37 @@ function PartyLoaded({ firmId, id }: { firmId: string; id: string }) {
   const both = Boolean(a.asCustomer && a.asSupplier);
   // Tab, side and page change together; Back steps back through tabs.
   const goTab = (t: AccountTab) => url.set({ tab: t === tabs[0] ? null : t, page: null }, "push");
+  const range = a.range;
   const which: AccountSideName = a.tab === "sales" ? "customer" : a.tab === "purchases" ? "supplier" : a.side;
   const pageHref = (n: number) => url.href({ page: n === 1 ? null : n });
 
-  const print = async () => {
-    setPrinting(true);
+  const wholeRange = async (what: "print" | "excel", then: (rows: StatementRow[], all: typeof a) => void) => {
+    setPreparing(what);
     try {
-      const all = await queryClient.fetchQuery({
-        queryKey: keys.account(firmId, id, { tab: "statement", side: a.side, sort: "oldest", page: 1, all: true }),
-        queryFn: ({ signal }) => getAccount(id, { tab: "statement", side: a.side, sort: "oldest", page: 1, all: true }, signal),
-      });
-      setPrintRows(all.list.rows as StatementRow[]);
+      const whole: AccountQuery = { ...q, tab: "statement", side: a.side, sort: "oldest", page: 1, all: true };
+      const all = await queryClient.fetchQuery({ queryKey: keys.account(firmId, id, whole), queryFn: ({ signal }) => getAccount(id, whole, signal) });
+      then(all.list.rows as StatementRow[], all);
     } catch (e) {
-      toast.error(`Could not load the statement to print. ${errorMessage(e)}`);
+      toast.error(`Could not load the statement. ${errorMessage(e)}`);
     } finally {
-      setPrinting(false);
+      setPreparing(null);
     }
   };
+  const print = () => wholeRange("print", setPrintRows);
+  const excel = () =>
+    wholeRange("excel", (rows, all) => {
+      const input = { firm: firm.data!, contact: c, which: all.side, range: all.range!, rows, totals: all.totals! };
+      downloadXlsx(statementFilename(input), makeXlsx("Statement", statementSheet(input), SHEET_WIDTHS));
+    });
 
   const rows = a.list.rows;
   let panel: React.ReactNode;
   if (rows.length === 0 && a.list.page > 1) {
     panel = <NoSuchPage page={a.list.page} firstPageHref={url.href({ page: null })} />;
-  } else if (rows.length === 0) {
+  } else if (rows.length === 0 && a.tab !== "statement") {
     panel = (
       <p className="text-muted-foreground">
-        {a.tab === "sales" ? "No sale bills yet." : a.tab === "purchases" ? "No purchases yet." : "Nothing yet."}
+        {a.tab === "sales" ? "No sale bills yet." : "No purchases yet."}
       </p>
     );
   } else if (a.tab === "statement") {
@@ -377,9 +305,10 @@ function PartyLoaded({ firmId, id }: { firmId: string; id: string }) {
         rows={printRows ?? (rows as StatementRow[])}
         payments={a.payments}
         totals={a.totals!}
+        from={range!.from}
+        firstPage={Boolean(printRows) || a.list.page === 1}
         which={which}
         isOwner={isOwner}
-        newestFirst={!printRows && a.order === "newest"}
       />
     );
   } else {
@@ -398,7 +327,7 @@ function PartyLoaded({ firmId, id }: { firmId: string; id: string }) {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="no-print grid gap-4 sm:grid-cols-2">
         {a.asCustomer && (
           <SummaryCard side={a.asCustomer} which="customer" opening={<OpeningBalance firmId={firmId} contact={c} which="customer" side={a.asCustomer} isOwner={isOwner} />}>
             <ReceivePaymentButton firmId={firmId} contact={c} side={a.asCustomer} />
@@ -433,28 +362,31 @@ function PartyLoaded({ firmId, id }: { firmId: string; id: string }) {
               {a.tab === "statement" && both && (
                 <SideSwitch value={a.side} onChange={(s) => url.set({ side: s === "customer" ? null : s, page: null })} />
               )}
+              {a.tab === "statement" && range && (
+                <StatementRange
+                  range={range}
+                  isDefault={!q.from && !q.to}
+                  onChange={(r) => url.set({ from: r?.from ?? null, to: r?.to ?? null, page: null })}
+                />
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <OrderToggle value={a.order} onChange={(o) => url.set({ sort: o === "oldest" ? o : null, page: null })} />
-              {a.tab === "statement" && rows.length > 0 && (
-                <button type="button" className={btnOutline} onClick={print} disabled={printing}>
-                  <Printer className="size-5" aria-hidden />
-                  {printing ? "Getting ready…" : "Print"}
-                </button>
+              {a.tab !== "statement" && <OrderToggle value={a.order} onChange={(o) => url.set({ sort: o === "oldest" ? o : null, page: null })} />}
+              {a.tab === "statement" && (
+                <>
+                  <button type="button" className={btnOutline} onClick={print} disabled={preparing !== null || !firm.data}>
+                    <Printer className="size-5" aria-hidden />
+                    {preparing === "print" ? "Getting ready…" : "Print"}
+                  </button>
+                  <button type="button" className={btnOutline} onClick={excel} disabled={preparing !== null || !firm.data}>
+                    <FileSpreadsheet className="size-5" aria-hidden />
+                    {preparing === "excel" ? "Getting ready…" : "Excel"}
+                  </button>
+                </>
               )}
             </div>
           </div>
-          {a.tab === "statement" && (
-            <div className="print-only mb-4">
-              <p className="text-xl font-bold">
-                Statement of {c.name}
-                {both ? (a.side === "supplier" ? " (as supplier)" : " (as customer)") : ""}
-              </p>
-              <p>
-                {c.city}. Printed {formatDate(a.today)}.
-              </p>
-            </div>
-          )}
+          {a.tab === "statement" && <StatementPrintHeader firm={firm.data} contact={c} which={a.side} range={range!} />}
           {panel}
           <div className="no-print">
             <Pager paged={a.list} label={TAB_LABEL[a.tab]} hrefFor={pageHref} />

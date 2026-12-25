@@ -127,7 +127,7 @@ for (const i of runs) {
       const closing = page.getByTestId("customer-closing");
       expect(paise(await closing.textContent())).toBe(owed);
       await expect(closing).toContainText("Dr");
-      if (kasar) await expect(page.getByRole("cell", { name: /^Kasar on receipt R-\d+\/\d{4}-\d{2}$/ })).toBeVisible();
+      if (kasar) await expect(page.getByRole("cell", { name: "Kasar", exact: true })).toBeVisible();
 
       // Owner cancels the receipt: it stays (cancelled), the bills are due again.
       const receiptNo = saved.payments[0]!.receiptNo!;
@@ -136,7 +136,7 @@ for (const i of runs) {
       const cancelDialog = page.getByRole("dialog");
       await cancelDialog.getByRole("textbox", { name: "Reason" }).fill(`E2E wrong amount ${i}`);
       await cancelDialog.getByRole("button", { name: "Cancel payment" }).click();
-      await expect(page.getByRole("cell", { name: `Cancelled receipt ${receiptNo}` })).toBeVisible();
+      await expect(page.getByRole("cell", { name: `Receipt cancelled: E2E wrong amount ${i}` })).toBeVisible();
       await expect.poll(async () => paise(await page.getByTestId("customer-closing").textContent())).toBe(total);
       expect((await account(api, customer.id)).asCustomer!.owed).toBe(total);
     });

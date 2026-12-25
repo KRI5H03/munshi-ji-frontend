@@ -306,6 +306,11 @@ export type AccountPayment = {
 
 export type StatementRow = {
   date: string;
+  type: "opening" | "sale" | "purchase" | "receipt" | "payment" | "kasar" | "cancel";
+  /** Bill no., or the receipt no. */
+  billNo: string | null;
+  /** The items of a bill, or how it was paid. */
+  details: string;
   particulars: string;
   debit: number;
   credit: number;
@@ -348,8 +353,10 @@ export type Account = {
   list: { rows: AccountBill[] | StatementRow[]; page: number; pageSize: number; total: number };
   /** Statement: the payments whose lines are on this page. */
   payments: AccountPayment[];
-  /** Statement: over every line, not one page. */
-  totals: { debit: number; credit: number; closing: number } | null;
+  /** Statement: the dates it covers (this financial year unless asked). */
+  range: { from: string; to: string } | null;
+  /** Statement: over the whole range, not one page. opening + debit − credit = closing. */
+  totals: { opening: number; debit: number; credit: number; closing: number } | null;
 };
 
 export type Dues = {

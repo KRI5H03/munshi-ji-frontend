@@ -27,11 +27,12 @@ export async function listContactsWithDues(
   return { rows: res.contacts, page: res.page, pageSize: res.pageSize, total: res.total };
 }
 
-export type AccountQuery = { tab?: AccountTab | undefined; side?: AccountSideName | undefined; sort: Sort; page: number; all?: boolean };
+export type AccountQuery = { tab?: AccountTab | undefined; side?: AccountSideName | undefined; sort: Sort; page: number; from?: string | undefined; to?: string | undefined; all?: boolean };
 
 /**
  * GET /api/contacts/:id/account: the summary cards plus one page of one tab, all worked out by the
- * server now. `all` (Print) sends the whole statement.
+ * server now. `from`/`to` are for the
+ * statement; `all` (Print, Excel) sends every line of those dates.
  */
 export function getAccount(id: string, q: AccountQuery, signal?: AbortSignal): Promise<Account> {
   return api<Account>(`/contacts/${encodeURIComponent(id)}/account`, {
@@ -41,6 +42,8 @@ export function getAccount(id: string, q: AccountQuery, signal?: AbortSignal): P
       sort: q.sort,
       page: String(q.page),
       pageSize: String(PAGE_SIZE),
+      from: q.from,
+      to: q.to,
       all: q.all ? "1" : undefined,
     },
     signal,
