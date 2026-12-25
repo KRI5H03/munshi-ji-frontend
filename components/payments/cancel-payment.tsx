@@ -5,7 +5,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CancelReasonForm } from "@/components/bills/print/cancel-bill";
 import { FormDialog } from "@/components/ui/form-dialog";
-import { btnDanger } from "@/components/ui/kit";
+import { btnDanger, btnRow } from "@/components/ui/kit";
+import { cn } from "@/lib/utils";
 import { refreshAfterPayment } from "@/components/payments/invalidate";
 import { cancelPayment } from "@/lib/api/payments";
 import { formatRupees } from "@/lib/money";
@@ -30,7 +31,7 @@ export function CancelPaymentButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={compact ? "h-10 rounded-md px-3 font-semibold text-destructive hover:bg-destructive/5" : btnDanger}
+        className={compact ? cn(btnRow, "text-destructive hover:bg-destructive/5") : btnDanger}
         aria-label={`Cancel ${what}`}
       >
         {compact ? "Cancel" : "Cancel payment"}

@@ -3,10 +3,12 @@
 import { useState } from "react";
 import { CancelPaymentButton } from "@/components/payments/cancel-payment";
 import { GuardedLink } from "@/components/shell/navigation-guard";
+import { tableCls } from "@/components/ui/kit";
 import { OpenRow } from "@/components/ui/open-row";
 import { STATEMENT_TYPE, drCr, firmLines, rowHref } from "@/lib/statement";
 import { formatDate, formatPaise } from "@/lib/money";
 import type { Account, AccountPayment, AccountSideName, Business, Contact, StatementRow } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 type Range = { from: string; to: string };
 
@@ -125,7 +127,7 @@ export function StatementTable({
   const num = "num px-3 py-1 text-right whitespace-nowrap";
   return (
     <div className="overflow-x-auto">
-      <table className="statement w-full text-left" aria-label="Statement">
+      <table className={cn("statement", tableCls)} aria-label="Statement">
         <thead className="border-b border-border text-muted-foreground">
           <tr>
             <th className="py-1.5 pr-3 font-semibold">Date</th>

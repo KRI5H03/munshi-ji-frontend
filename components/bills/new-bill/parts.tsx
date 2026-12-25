@@ -21,7 +21,7 @@ import type { Business, Contact, Item } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const ADD_ITEM_ID = "add-item-search";
-const LINE_COLS = "@2xl:grid-cols-[1.5rem_minmax(0,1fr)_6.5rem_8rem_8rem_3rem]";
+const LINE_COLS = "@xl:gap-2 @xl:grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_6.5rem_7rem_2.25rem] @3xl:grid-cols-[1.5rem_minmax(0,1fr)_6rem_8rem_8rem_2.25rem]";
 
 export function ContactOption({ contact }: { contact: Contact }) {
   return (
@@ -172,7 +172,7 @@ export function ItemLines({
         <div
           aria-hidden
           className={cn(
-            "hidden gap-3 border-b border-border bg-muted/60 px-6 py-3 font-semibold text-muted-foreground @2xl:grid",
+            "hidden gap-3 border-b border-border bg-muted/60 px-4 py-1 font-semibold text-muted-foreground @xl:grid",
             LINE_COLS,
           )}
         >
@@ -197,51 +197,51 @@ export function ItemLines({
             <li
               key={field.id}
               className={cn(
-                "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_3rem] items-start gap-3 border-b border-border px-4 py-4 @2xl:px-6",
+                "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_3rem] items-start gap-3 border-b border-border px-4 py-4 @xl:px-4 @xl:py-1",
                 LINE_COLS,
               )}
             >
-              <span className="num hidden pt-3 text-muted-foreground @2xl:block">{index + 1}</span>
-              <div className="col-span-3 min-w-0 @2xl:col-span-1 @2xl:pt-1">
-                <p className="text-lg font-bold">{field.item.description}</p>
-                <p className="num text-muted-foreground">
+              <span className="num hidden pt-1.5 text-muted-foreground @xl:block">{index + 1}</span>
+              <div className="col-span-3 min-w-0 @xl:col-span-1 @xl:pt-0.5">
+                <p className="text-lg font-bold @xl:text-base/5">{field.item.description}</p>
+                <p className="num text-muted-foreground @xl:truncate @xl:text-sm" title={itemMeta(field.item, trackStock)}>
                   {itemMeta(field.item, trackStock)}
                 </p>
               </div>
               <Field
                 label="Pieces"
                 aria-label={`Pieces, line ${index + 1}`}
-                className="[&>label]:text-muted-foreground @2xl:[&>label]:sr-only"
+                className="[&>label]:text-muted-foreground @xl:[&>label]:sr-only"
                 inputMode="numeric"
                 autoComplete="off"
-                inputClassName="num text-right"
+                inputClassName="num text-right @xl:h-9 @xl:px-2"
                 error={qtyError}
                 {...registerLine(index, "qty")}
               />
               <Field
                 label="Rate (₹)"
                 aria-label={`Rate in rupees, line ${index + 1}`}
-                className="[&>label]:text-muted-foreground @2xl:[&>label]:sr-only"
+                className="[&>label]:text-muted-foreground @xl:[&>label]:sr-only"
                 inputMode="decimal"
                 autoComplete="off"
                 placeholder="0.00"
-                inputClassName="num text-right"
+                inputClassName="num text-right @xl:h-9 @xl:px-2"
                 error={rateError}
                 {...registerLine(index, "rate")}
               />
-              <div className="order-last col-span-3 text-right @2xl:order-none @2xl:col-span-1 @2xl:pt-2.5">
-                <p className="num text-lg font-bold">
-                  <span className="font-normal text-muted-foreground @2xl:hidden">Amount </span>
+              <div className="order-last col-span-3 text-right @xl:order-none @xl:col-span-1 @xl:pt-0.5">
+                <p className="num text-lg font-bold @xl:text-base/5">
+                  <span className="font-normal text-muted-foreground @xl:hidden">Amount </span>
                   {amount === null ? "—" : formatPaise(amount)}
                 </p>
-                {gst !== undefined && <p className="num text-muted-foreground">GST {formatBp(gst)}</p>}
+                {gst !== undefined && <p className="num text-muted-foreground @xl:text-sm">GST {formatBp(gst)}</p>}
               </div>
               <button
                 type="button"
                 tabIndex={-1}
                 onClick={() => onRemove(index)}
                 aria-label={removeLabel(field.item)}
-                className="flex size-12 items-center justify-center self-end rounded-lg text-destructive hover:bg-destructive/5 @2xl:self-start"
+                className="flex size-12 items-center justify-center self-end rounded-lg text-destructive hover:bg-destructive/5 @xl:size-9 @xl:self-start"
               >
                 <Trash2 className="size-5" aria-hidden />
               </button>
@@ -250,7 +250,7 @@ export function ItemLines({
         })}
       </ol>
 
-      <div className="p-4 @2xl:px-6">
+      <div className="p-4">
         {fields.length < maxLines ? (
           <SearchSelect<Item>
             label={fields.length ? "Add another item" : "Add item"}

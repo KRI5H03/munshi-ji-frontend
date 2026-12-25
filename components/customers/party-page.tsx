@@ -8,7 +8,8 @@ import { FileSpreadsheet, Pencil, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { BackLink } from "@/components/shell/back-link";
 import { GuardedLink } from "@/components/shell/navigation-guard";
-import { Card, btnOutline } from "@/components/ui/kit";
+import { Card, btnOutline, btnRow, tableCls } from "@/components/ui/kit";
+import { OpenRow } from "@/components/ui/open-row";
 import { ListError, NoSuchPage } from "@/components/ui/list-states";
 import { OrderToggle } from "@/components/ui/order-toggle";
 import { Pager } from "@/components/ui/pager";
@@ -109,15 +110,15 @@ function BillsTable({ firmId, rows, which, contact }: { firmId: string; rows: Ac
   const href = (id: string) => (which === "customer" ? `/bills/${id}` : `/purchases/${id}`);
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left" aria-label={which === "customer" ? "Sale bills" : "Purchases"}>
+      <table className={tableCls} aria-label={which === "customer" ? "Sale bills" : "Purchases"}>
         <thead className="border-b border-border text-muted-foreground">
           <tr>
-            <th className="py-2 pr-4 font-semibold">Date</th>
-            <th className="px-4 py-2 font-semibold">Bill no.</th>
-            <th className="px-4 py-2 text-right font-semibold">Amount</th>
-            <th className="px-4 py-2 font-semibold">Status</th>
+            <th className="py-1 pr-4 font-semibold">Date</th>
+            <th className="px-4 py-1 font-semibold">Bill no.</th>
+            <th className="px-4 py-1 text-right font-semibold">Amount</th>
+            <th className="px-4 py-1 font-semibold">Status</th>
             {which === "supplier" && (
-              <th className="py-2 pl-4">
+              <th className="py-1 pl-4">
                 <span className="sr-only">Pay</span>
               </th>
             )}
@@ -125,25 +126,25 @@ function BillsTable({ firmId, rows, which, contact }: { firmId: string; rows: Ac
         </thead>
         <tbody className="divide-y divide-border">
           {rows.map((b) => (
-            <tr key={b.id} data-bill-no={b.billNo} className={cn(b.state === "cancelled" && "text-muted-foreground")}>
-              <td className="num py-3 pr-4 whitespace-nowrap">{formatDate(b.date)}</td>
-              <td className="px-4 py-3">
+            <OpenRow key={b.id} href={href(b.id)} data-bill-no={b.billNo} className={cn(b.state === "cancelled" && "text-muted-foreground")}>
+              <td className="num py-1 pr-4 whitespace-nowrap">{formatDate(b.date)}</td>
+              <td className="px-4 py-1">
                 <Link href={href(b.id)} className={cn("num font-semibold underline-offset-4 hover:underline", b.state === "cancelled" && "line-through")}>
                   {b.billNo}
                 </Link>
               </td>
-              <td className="num px-4 py-3 text-right whitespace-nowrap">{formatRupees(b.total)}</td>
-              <td className="px-4 py-3">
+              <td className="num px-4 py-1 text-right whitespace-nowrap">{formatRupees(b.total)}</td>
+              <td className="px-4 py-1">
                 <StateBadge bill={b} />
               </td>
               {which === "supplier" && (
-                <td className="py-2 pl-4 text-right">
+                <td className="py-1 pl-4 text-right">
                   {b.state === "unpaid" && (
-                    <MarkPaidButton firmId={firmId} bill={{ id: b.id, billNo: b.billNo, total: b.total, supplierName: contact.name, date: b.date }} />
+                    <MarkPaidButton className={btnRow} firmId={firmId} bill={{ id: b.id, billNo: b.billNo, total: b.total, supplierName: contact.name, date: b.date }} />
                   )}
                 </td>
               )}
-            </tr>
+            </OpenRow>
           ))}
         </tbody>
       </table>

@@ -6,7 +6,8 @@ import { AdjustStockButton } from "@/components/items/adjust-stock";
 import { StockText } from "@/components/items/stock-badge";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
-import { Card, PageHeader, btnOutline, btnPrimary } from "@/components/ui/kit";
+import { Card, PageHeader, btnOutline, btnPrimary, btnRow, tableCls } from "@/components/ui/kit";
+import { OpenRow } from "@/components/ui/open-row";
 import { ListError, ListMessage, ListPlaceholder, ListSearch, NoSuchPage } from "@/components/ui/list-states";
 import { Pager } from "@/components/ui/pager";
 import { useListUrl, useUrlSearch } from "@/hooks/use-list-url";
@@ -23,42 +24,42 @@ function ItemsTable({ firmId, items }: { firmId: string; items: Item[] }) {
   const trackStock = useTrackStock();
   return (
     <Card className="hidden overflow-hidden p-0 sm:block sm:p-0">
-      <table className="w-full text-left">
+      <table className={tableCls}>
         <thead className="border-b border-border bg-muted/60 text-muted-foreground">
           <tr>
-            <th className="px-6 py-3 font-semibold">Item</th>
-            <th className="px-4 py-3 font-semibold">Design no.</th>
-            <th className="px-4 py-3 font-semibold">HSN</th>
-            {trackStock && <th className="px-4 py-3 text-right font-semibold">In stock</th>}
-            <th className="px-6 py-3">
+            <th className="px-4 py-1 font-semibold">Item</th>
+            <th className="px-4 py-1 font-semibold">Design no.</th>
+            <th className="px-4 py-1 font-semibold">HSN</th>
+            {trackStock && <th className="px-4 py-1 text-right font-semibold">In stock</th>}
+            <th className="px-4 py-1">
               <span className="sr-only">Actions</span>
             </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
           {items.map((i) => (
-            <tr key={i.id}>
-              <td className="px-6 py-3 text-lg font-bold">{i.description}</td>
-              <td className="num px-4 py-3 whitespace-nowrap">{i.designNo}</td>
-              <td className="num px-4 py-3 whitespace-nowrap text-muted-foreground">{i.hsnCode}</td>
+            <OpenRow key={i.id} href={`/items/${i.id}`}>
+              <td className="px-4 py-1 font-bold">{i.description}</td>
+              <td className="num px-4 py-1 whitespace-nowrap">{i.designNo}</td>
+              <td className="num px-4 py-1 whitespace-nowrap text-muted-foreground">{i.hsnCode}</td>
               {trackStock && (
-                <td className="px-4 py-3 text-right text-lg">
+                <td className="px-4 py-1 text-right">
                   <StockText qty={i.stockQty} unit={i.unit} />
                 </td>
               )}
-              <td className="px-6 py-3">
+              <td className="px-4 py-1">
                 <span className="flex justify-end gap-2">
-                  {trackStock && <AdjustStockButton firmId={firmId} item={i} />}
+                  {trackStock && <AdjustStockButton firmId={firmId} item={i} className={btnRow} />}
                   <GuardedLink
                     href={`/items/${i.id}`}
-                    className={btnOutline}
+                    className={btnRow}
                     aria-label={`Edit ${itemText(i, false)}`}
                   >
                     Edit
                   </GuardedLink>
                 </span>
               </td>
-            </tr>
+            </OpenRow>
           ))}
         </tbody>
       </table>
@@ -157,7 +158,7 @@ export function ItemsList() {
       <p className="sr-only" role="status">
         {typing || (isFetching && isPlaceholderData) ? "Searching" : paged ? showingText(paged) : ""}
       </p>
-      <div className="mt-6">{body}</div>
+      <div className="mt-4">{body}</div>
     </>
   );
 }

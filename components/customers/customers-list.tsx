@@ -4,7 +4,8 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
-import { Card, PageHeader, btnOutline, btnPrimary } from "@/components/ui/kit";
+import { Card, PageHeader, btnOutline, btnPrimary, tableCls } from "@/components/ui/kit";
+import { OpenRow } from "@/components/ui/open-row";
 import { ListError, ListMessage, ListPlaceholder, ListSearch, NoSuchPage } from "@/components/ui/list-states";
 import { Pager } from "@/components/ui/pager";
 import { useListUrl, useUrlSearch } from "@/hooks/use-list-url";
@@ -93,30 +94,30 @@ function Owed({ contact }: { contact: ContactWithDues }) {
 function ContactsTable({ contacts }: { contacts: ContactWithDues[] }) {
   return (
     <Card className="hidden overflow-hidden p-0 sm:block sm:p-0">
-      <table className="w-full text-left">
+      <table className={tableCls}>
         <thead className="border-b border-border bg-muted/60 text-muted-foreground">
           <tr>
-            <th className="px-6 py-3 font-semibold">Name</th>
-            <th className="px-4 py-3 font-semibold">City</th>
-            <th className="px-6 py-3 text-right font-semibold">Owed</th>
+            <th className="px-4 py-1 font-semibold">Name</th>
+            <th className="px-4 py-1 font-semibold">City</th>
+            <th className="px-4 py-1 text-right font-semibold">Owed</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
           {contacts.map((c) => (
-            <tr key={c.id}>
-              <td className="px-6 py-3">
-                <span className="flex flex-wrap items-center gap-2 text-lg font-bold">
+            <OpenRow key={c.id} href={`/customers/${c.id}`}>
+              <td className="px-4 py-1">
+                <span className="flex flex-wrap items-center gap-2 font-bold">
                   <GuardedLink href={`/customers/${c.id}`} className="underline-offset-4 hover:underline">
                     {c.name}
                   </GuardedLink>
                   <TypeLabel contact={c} />
                 </span>
               </td>
-              <td className="px-4 py-3">{c.city}</td>
-              <td className="num px-6 py-3 text-right whitespace-nowrap">
+              <td className="px-4 py-1">{c.city}</td>
+              <td className="num px-4 py-1 text-right whitespace-nowrap">
                 <Owed contact={c} />
               </td>
-            </tr>
+            </OpenRow>
           ))}
         </tbody>
       </table>
@@ -243,7 +244,7 @@ export function CustomersList() {
       <p className="sr-only" role="status">
         {typing || (isFetching && isPlaceholderData) ? "Searching" : paged ? showingText(paged) : ""}
       </p>
-      <div className="mt-6">{body}</div>
+      <div className="mt-4">{body}</div>
     </>
   );
 }

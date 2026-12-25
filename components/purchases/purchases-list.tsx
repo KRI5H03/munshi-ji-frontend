@@ -5,7 +5,8 @@ import { Plus } from "lucide-react";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
 import { CancelledLabel } from "@/components/ui/cancelled-label";
-import { Card, PageHeader, btnOutline, btnPrimary } from "@/components/ui/kit";
+import { Card, PageHeader, btnOutline, btnPrimary, btnRow, tableCls } from "@/components/ui/kit";
+import { OpenRow } from "@/components/ui/open-row";
 import { ListError, ListMessage, ListPlaceholder, ListSearch, NoSuchPage } from "@/components/ui/list-states";
 import { OrderToggle } from "@/components/ui/order-toggle";
 import { Pager } from "@/components/ui/pager";
@@ -34,24 +35,24 @@ function Status({ purchase }: { purchase: PurchaseRow }) {
 function PurchasesTable({ purchases }: { purchases: PurchaseRow[] }) {
   return (
     <Card className="hidden overflow-hidden p-0 sm:block sm:p-0">
-      <table className="w-full text-left">
+      <table className={tableCls}>
         <thead className="border-b border-border bg-muted/60 text-muted-foreground">
           <tr>
-            <th className="px-6 py-3 font-semibold">Supplier</th>
-            <th className="px-4 py-3 font-semibold">Supplier bill no.</th>
-            <th className="px-4 py-3 font-semibold">Date</th>
-            <th className="px-4 py-3 text-right font-semibold">Amount</th>
-            <th className="hidden px-4 py-3 font-semibold md:table-cell">Status</th>
-            <th className="px-6 py-3">
+            <th className="px-4 py-1 font-semibold">Supplier</th>
+            <th className="px-4 py-1 font-semibold">Supplier bill no.</th>
+            <th className="px-4 py-1 font-semibold">Date</th>
+            <th className="px-4 py-1 text-right font-semibold">Amount</th>
+            <th className="hidden px-4 py-1 font-semibold md:table-cell">Status</th>
+            <th className="px-4 py-1">
               <span className="sr-only">Open</span>
             </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
           {purchases.map((p) => (
-            <tr key={p.id}>
-              <td className="px-6 py-3">
-                <span className="flex flex-wrap items-center gap-2 text-lg font-bold">
+            <OpenRow key={p.id} href={`/purchases/${p.id}`}>
+              <td className="px-4 py-1">
+                <span className="flex flex-wrap items-center gap-2 font-bold">
                   {p.billedToName}
                   {p.status === "cancelled" && (
                     <span className="md:hidden">
@@ -60,24 +61,24 @@ function PurchasesTable({ purchases }: { purchases: PurchaseRow[] }) {
                   )}
                 </span>
               </td>
-              <td className="num px-4 py-3 whitespace-nowrap">{p.supplierInvoiceNo}</td>
-              <td className="num px-4 py-3 whitespace-nowrap text-muted-foreground">{formatDate(p.date)}</td>
-              <td className="px-4 py-3 text-right">
-                <Amount purchase={p} className="text-lg" />
+              <td className="num px-4 py-1 whitespace-nowrap">{p.supplierInvoiceNo}</td>
+              <td className="num px-4 py-1 whitespace-nowrap text-muted-foreground">{formatDate(p.date)}</td>
+              <td className="px-4 py-1 text-right">
+                <Amount purchase={p}  />
               </td>
-              <td className="hidden px-4 py-3 md:table-cell">
+              <td className="hidden px-4 py-1 md:table-cell">
                 <Status purchase={p} />
               </td>
-              <td className="px-6 py-3 text-right">
+              <td className="px-4 py-1 text-right">
                 <GuardedLink
                   href={`/purchases/${p.id}`}
-                  className={btnOutline}
+                  className={btnRow}
                   aria-label={`Open bill ${p.supplierInvoiceNo} from ${p.billedToName}`}
                 >
                   Open
                 </GuardedLink>
               </td>
-            </tr>
+            </OpenRow>
           ))}
         </tbody>
       </table>
@@ -184,7 +185,7 @@ export function PurchasesList() {
       <p className="sr-only" role="status">
         {typing || (isFetching && isPlaceholderData) ? "Searching" : paged ? showingText(paged) : ""}
       </p>
-      <div className="mt-6">{body}</div>
+      <div className="mt-4">{body}</div>
     </>
   );
 }

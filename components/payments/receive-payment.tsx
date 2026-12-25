@@ -30,7 +30,7 @@ export function ReceivePaymentButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={btnPrimary} onClick={() => setOpen(true)}>
+      <button type="button" id="receive-payment" className={btnPrimary} onClick={() => setOpen(true)}>
         Receive payment
       </button>
       <ReceiveDialog

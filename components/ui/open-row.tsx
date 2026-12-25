@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useConfirmLeave } from "@/components/shell/navigation-guard";
+import { openedRow } from "@/lib/opened-row";
 import { cn } from "@/lib/utils";
 
 /**
@@ -11,11 +12,17 @@ import { cn } from "@/lib/utils";
 export function OpenRow({ href, className, children, ...props }: { href: string | null } & Omit<React.ComponentProps<"tr">, "onClick">) {
   const router = useRouter();
   const confirmLeave = useConfirmLeave();
-  const open = () => href && confirmLeave(() => router.push(href));
+  const open = () =>
+    href &&
+    confirmLeave(() => {
+      openedRow.set(href);
+      router.push(href);
+    });
   return (
     <tr
       {...props}
       data-row
+      data-href={href ?? undefined}
       tabIndex={-1}
       onClick={(e) => {
         // Portals too: a click inside a dialog opened from this row is not a click on the row.

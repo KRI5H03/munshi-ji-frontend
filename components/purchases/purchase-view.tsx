@@ -110,44 +110,44 @@ function Lines({ data }: { data: PurchaseDetail }) {
     <Card className="overflow-hidden p-0 sm:p-0">
       <h2 className="sr-only">Items</h2>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[40rem] text-left">
+        <table className="w-full min-w-[40rem] text-left text-[15px] leading-5">
           <thead className="border-b border-border bg-muted/60 text-muted-foreground">
             <tr>
-              <th className="px-6 py-3 font-semibold">#</th>
-              <th className="px-4 py-3 font-semibold">Item</th>
-              <th className="px-4 py-3 font-semibold">HSN</th>
-              <th className="px-4 py-3 text-right font-semibold">Qty</th>
-              <th className="px-4 py-3 text-right font-semibold">Rate (₹)</th>
-              <th className="px-4 py-3 text-right font-semibold">GST</th>
-              <th className="px-6 py-3 text-right font-semibold">Amount (₹)</th>
+              <th className="px-6 py-1 font-semibold">#</th>
+              <th className="px-4 py-1 font-semibold">Item</th>
+              <th className="px-4 py-1 font-semibold">HSN</th>
+              <th className="px-4 py-1 text-right font-semibold">Qty</th>
+              <th className="px-4 py-1 text-right font-semibold">Rate (₹)</th>
+              <th className="px-4 py-1 text-right font-semibold">GST</th>
+              <th className="px-6 py-1 text-right font-semibold">Amount (₹)</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {data.lines.map((l) => (
               <tr key={l.id}>
-                <td className="num px-6 py-3 text-muted-foreground">{l.lineNo}</td>
-                <td className="px-4 py-3">
-                  <span className="block font-bold">{l.description}</span>
-                  <span className="num block text-muted-foreground">{l.itemId === null ? "Raw material" : l.designNo}</span>
+                <td className="num px-6 py-1 text-muted-foreground">{l.lineNo}</td>
+                <td className="px-4 py-1">
+                  <span className="font-bold">{l.description}</span>
+                  <span className="num ml-2 text-muted-foreground">{l.itemId === null ? "Raw material" : l.designNo}</span>
                 </td>
-                <td className="num px-4 py-3">{l.hsnCode}</td>
-                <td className="num px-4 py-3 text-right whitespace-nowrap">
+                <td className="num px-4 py-1">{l.hsnCode}</td>
+                <td className="num px-4 py-1 text-right whitespace-nowrap">
                   {formatQtyMilli(l.qtyMilli)} {l.unit.toLowerCase()}
                 </td>
-                <td className="num px-4 py-3 text-right">{formatPaise(l.rate)}</td>
-                <td className="num px-4 py-3 text-right">{formatBp(l.gstRateBp)}</td>
-                <td className="num px-6 py-3 text-right font-bold">{formatPaise(l.gross)}</td>
+                <td className="num px-4 py-1 text-right">{formatPaise(l.rate)}</td>
+                <td className="num px-4 py-1 text-right">{formatBp(l.gstRateBp)}</td>
+                <td className="num px-6 py-1 text-right font-bold">{formatPaise(l.gross)}</td>
               </tr>
             ))}
           </tbody>
           {showStock && (
             <tfoot className="border-t border-border">
               <tr>
-                <td className="px-6 py-3" />
-                <td className="px-4 py-3 font-semibold" colSpan={2}>
+                <td className="px-6 py-1" />
+                <td className="px-4 py-1 font-semibold" colSpan={2}>
                   Item pieces added to stock
                 </td>
-                <td className="num px-4 py-3 text-right font-semibold">{itemPieces}</td>
+                <td className="num px-4 py-1 text-right font-semibold">{itemPieces}</td>
                 <td colSpan={3} />
               </tr>
             </tfoot>
