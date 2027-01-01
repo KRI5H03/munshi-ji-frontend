@@ -99,7 +99,8 @@
   .print-only {
     display: block !important;
   }
-  body:has(.print-area) .party-card:not(.print-area) {
+  /* Only a statement on screen: Next keeps pages you left in the document, hidden. */
+  body:has(.print-area:not([style*="display: none"], [style*="display: none"] *)) .party-card:not(.print-area) {
     display: none !important;
   }
   .print-area {
@@ -111,8 +112,35 @@
   }
   /* The page box of a bill has no margins of its own; a long statement needs them on every page.
      On the body, not the card: a change of page box half way would add a blank page. */
-  body:has(.print-area) {
+  /* Next keeps the page you came from, hidden, in the document: it must not change how a bill prints. */
+  body:has(.print-area:not([style*="display: none"], [style*="display: none"] *)) {
     page: statement;
+  }
+  /* Browsers leave background colours out on paper; the bars of a chart are their colour. */
+  .chart-ink {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .chart {
+    break-inside: avoid;
+    margin-bottom: 4mm;
+  }
+  .print-flat {
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+  }
+  /* Paper cannot scroll: small type and narrow gaps, so six columns of crores fit. Slim rows, because
+     a busy month has hundreds of bills. */
+  .print-flat {
+    overflow: visible !important;
+  }
+  .print-flat .statement {
+    font-size: 8pt;
+    line-height: 1.25;
+  }
+  .print-flat .statement :is(td, th) {
+    padding: 0.6mm 1mm;
   }
   .print-area * {
     color: #000 !important;

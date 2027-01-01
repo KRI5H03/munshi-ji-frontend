@@ -47,6 +47,17 @@ export function formatDate(iso: string): string {
   return `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}`;
 }
 
+const LONG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** "2026-11" -> "November 2026" */
+export function formatMonth(month: string): string {
+  const [year, m] = month.split("-");
+  return `${LONG_MONTHS[Number(m) - 1] ?? m} ${year}`;
+}
+
+/** Plain typed amount for an edit box: 500000 -> "5000", 50050 -> "500.50". */
+export const typedRupees = (paise: number): string => formatPaise(paise).replace(/,/g, "").replace(/\.00$/, "");
+
 /** "2026-11-16" -> "16-11-2026" (as printed on the bill) */
 export function formatDateNumeric(iso: string): string {
   const [year, month, day] = iso.split("-");

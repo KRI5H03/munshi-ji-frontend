@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { PartyLink } from "@/components/customers/party-link";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
+import { openedRow } from "@/lib/opened-row";
 import { CancelledLabel } from "@/components/ui/cancelled-label";
 import { Card, PageHeader, btnOutline, btnPrimary, btnRow, tableCls } from "@/components/ui/kit";
 import { OpenRow } from "@/components/ui/open-row";
@@ -115,7 +116,7 @@ function BillCards({ sales }: { sales: SaleRow[] }) {
         // The bill link covers the whole card; the name sits above it with its own link.
         <li key={s.id} className="relative rounded-xl border border-border bg-card p-4 has-[a[data-card]:focus-visible]:ring-3 has-[a[data-card]:focus-visible]:ring-ring/50">
           <span className="flex items-baseline justify-between gap-3">
-            <GuardedLink data-card href={`/bills/${s.id}`} className="num text-lg font-bold outline-none after:absolute after:inset-0">
+            <GuardedLink data-card href={`/bills/${s.id}`} onNavigate={() => openedRow.set(`/bills/${s.id}`)} className="num text-lg font-bold outline-none after:absolute after:inset-0">
               {s.invoiceNo}
             </GuardedLink>
             <Amount sale={s} className="text-lg" />

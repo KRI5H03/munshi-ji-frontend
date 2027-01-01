@@ -50,5 +50,9 @@ export const keys = {
   account: (businessId: string, id: string, q: { tab?: string | undefined; side?: string | undefined; sort: string; page: number; from?: string | undefined; to?: string | undefined; all?: boolean }) =>
     ["firm", businessId, "accounts", id, q] as const,
   banks: (businessId: string) => ["firm", businessId, "banks"] as const,
+  gstOpening: (businessId: string) => ["firm", businessId, "gst-opening"] as const,
+  /** The Summary pages. Read fresh every time one is opened (staleTime 0), so bills need not refresh them;
+   *  payments do, because F6 can save one on top of an open Summary page. */
+  summary: (businessId: string, ...what: unknown[]) => ["firm", businessId, "summary", ...what] as const,
   profile: (businessId: string) => ["firm", businessId, "profile"] as const,
 };

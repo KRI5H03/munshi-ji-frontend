@@ -7,6 +7,7 @@ import { CircleAlert, Lock } from "lucide-react";
 import { useForm, useWatch, type Control } from "react-hook-form";
 import { toast } from "sonner";
 import { BanksCard } from "@/components/settings/banks";
+import { GstOpeningCard } from "@/components/settings/gst-opening";
 import { TrackStockCard } from "@/components/settings/track-stock";
 import { useUnsavedChanges } from "@/components/shell/navigation-guard";
 import { Card, Field, PageHeader, TextareaField, btnPrimary } from "@/components/ui/kit";
@@ -242,6 +243,7 @@ function SettingsForm({ firmId, saved, canEdit }: { firmId: string; saved: Busin
         )}
       </form>
         <BanksCard firmId={firmId} canEdit={canEdit} />
+        {canEdit && <GstOpeningCard firmId={firmId} />}
         <TrackStockCard firmId={firmId} firm={saved} canEdit={canEdit} />
       </div>
 

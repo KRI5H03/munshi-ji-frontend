@@ -11,7 +11,7 @@ import { errorMessage } from "@/lib/api/client";
 import { payOpening, setOpening } from "@/lib/api/payments";
 import { parseRupees } from "@/lib/bill/parse";
 import { financialYearRange } from "@/lib/fy";
-import { formatDate, formatPaise, formatRupees, todayIso } from "@/lib/money";
+import { formatDate, formatRupees, todayIso, typedRupees } from "@/lib/money";
 import type { AccountSide, AccountSideName, Contact, OpeningState, PaymentMode } from "@/lib/types";
 
 const small = "h-9 rounded-md px-3 font-semibold text-accent-foreground hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
@@ -24,13 +24,10 @@ function Problem({ text }: { text: string | null }) {
   ) : null;
 }
 
-/** Plain typed amount for an edit box: 500000 -> "5000", 50050 -> "500.50". */
-const typed = (paise: number) => formatPaise(paise).replace(/,/g, "").replace(/\.00$/, "");
-
 function OpeningForm({ firmId, contact, which, opening, onDone }: { firmId: string; contact: Contact; which: AccountSideName; opening: OpeningState | null; onDone: () => void }) {
   const queryClient = useQueryClient();
   const today = todayIso();
-  const [amount, setAmount] = useState(opening ? typed(opening.amount) : "");
+  const [amount, setAmount] = useState(opening ? typedRupees(opening.amount) : "");
   const [asOn, setAsOn] = useState(opening?.asOn ?? financialYearRange(today).from);
   const [tried, setTried] = useState(false);
   const paise = parseRupees(amount);

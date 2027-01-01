@@ -27,6 +27,27 @@ async function winKeys(page: Page) {
 
 for (const i of runs) {
   test.describe(`keys #${i + 1}`, () => {
+    test("Esc right after Enter goes back, though the cursor is still on the hidden row", { tag: ["@daily", "@keys", "@summary"] }, async ({ page }) => {
+      const api = await ownFirm(page, `${tag(`KEF${i}`)} FIRM`);
+      await api.patch("/businesses/profile", { trackStock: false });
+      const c = await makeContact(api, { name: "FAST CUST", contactType: "customer", city: "Agra", stateCode: "09" });
+      const { item } = await api.post<{ item: { id: string } }>("/items", { description: "FAST KURTA", hsnCode: "62114290", unit: "PCS" });
+      const { invoice } = await api.post<{ invoice: { invoiceNo: string } }>("/sales", { date: "2026-05-01", billedToContactId: c.id, lines: [{ itemId: item.id, qty: 1, rate: 100000 }], discounts: [] });
+      await page.goto("/bills");
+      await page.locator("tr[data-row]").first().focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".sheet").filter({ hasText: invoice.invoiceNo }).first()).toBeVisible();
+      await page.evaluate(() => {
+        // The browser takes the cursor off a hidden row a moment late; hold it there for this key press.
+        const row = document.querySelector("tr[data-row]")!;
+        if (row.checkVisibility()) throw new Error("the list should be hidden");
+        Object.defineProperty(document, "activeElement", { configurable: true, get: () => row });
+        document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+        delete (document as { activeElement?: Element }).activeElement;
+      });
+      await expect(page).toHaveURL(/\/bills$/);
+    });
+
     test("F8, F9, F6, ? and list keys work; nothing fires while typing", { tag: ["@daily", "@keys"] }, async ({ page }) => {
       const t = tag(`KEY${i}`);
       const api = await ownFirm(page, `${t} FIRM`);
