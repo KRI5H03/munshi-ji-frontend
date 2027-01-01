@@ -26,6 +26,7 @@ export function OpenRow({ href, className, children, ...props }: { href: string 
       tabIndex={-1}
       onClick={(e) => {
         // Portals too: a click inside a dialog opened from this row is not a click on the row.
+        if (href && (e.target as Element).closest("a")?.getAttribute("href") === href) openedRow.set(href);
         if (!e.currentTarget.contains(e.target as Node) || (e.target as Element).closest("a, button, input, select, label")) return;
         if (window.getSelection()?.toString()) return; // copying text
         open();

@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ChevronsUpDown, KeyRound, LogOut, Menu, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { btnPrimary } from "@/components/ui/kit";
-import { PHONE_BAR_SLOTS, SECTIONS, sectionFor } from "@/components/shell/nav";
+import { PHONE_BAR_SLOTS, sectionFor, sectionsFor } from "@/components/shell/nav";
 import { GuardedLink, useConfirmLeave } from "@/components/shell/navigation-guard";
 import { Shortcuts } from "@/components/shell/shortcuts";
 import { clearSession, currentBusiness, useSession } from "@/lib/session";
@@ -55,8 +55,9 @@ function PhoneBar({ pathname, onLogout }: { pathname: string | null; onLogout: (
   const [moreOpen, setMoreOpen] = useState(false);
   const active = pathname ? sectionFor(pathname) : undefined;
   // "More" always exists on the phone: it holds the sections that do not fit, and Log out.
-  const shown = SECTIONS.slice(0, PHONE_BAR_SLOTS - 1);
-  const rest = SECTIONS.slice(PHONE_BAR_SLOTS - 1);
+  const sections = sectionsFor(currentBusiness(useSession())?.role);
+  const shown = sections.slice(0, PHONE_BAR_SLOTS - 1);
+  const rest = sections.slice(PHONE_BAR_SLOTS - 1);
   const item = "flex h-16 flex-col items-center justify-center gap-1 font-medium text-muted-foreground";
 
   return (
@@ -146,6 +147,7 @@ function Live({ render }: { render: (pathname: string | null) => React.ReactNode
 function SidebarNav({ pathname, onLogout }: { pathname: string | null; onLogout: () => void }) {
   const active = pathname ? sectionFor(pathname) : undefined;
   const onNewBill = pathname === "/bills/new";
+  const sections = sectionsFor(currentBusiness(useSession())?.role);
   return (
     <>
       <GuardedLink
@@ -161,7 +163,7 @@ function SidebarNav({ pathname, onLogout }: { pathname: string | null; onLogout:
         </kbd>
       </GuardedLink>
       <nav aria-label="Main" className="flex flex-col gap-1">
-        {SECTIONS.map((s) => (
+        {sections.map((s) => (
           <GuardedLink
             key={s.href}
             href={s.href}

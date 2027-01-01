@@ -111,8 +111,23 @@
   }
   /* The page box of a bill has no margins of its own; a long statement needs them on every page.
      On the body, not the card: a change of page box half way would add a blank page. */
-  body:has(.print-area) {
+  /* Next keeps the page you came from, hidden, in the document: it must not change how a bill prints. */
+  body:has(.print-area:not([style*="display: none"], [style*="display: none"] *)) {
     page: statement;
+  }
+  /* Browsers leave background colours out on paper; the bars of a chart are their colour. */
+  .chart-ink {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .chart {
+    break-inside: avoid;
+    margin-bottom: 4mm;
+  }
+  .print-flat {
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
   }
   .print-area * {
     color: #000 !important;

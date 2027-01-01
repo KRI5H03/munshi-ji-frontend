@@ -1,4 +1,5 @@
-import { FileText, Settings, ShoppingCart, Tag, Users, type LucideIcon } from "lucide-react";
+import { ChartColumn, FileText, Settings, ShoppingCart, Tag, Users, type LucideIcon } from "lucide-react";
+import type { Role } from "@/lib/types";
 
 export type NavLink = { label: string; href: string };
 
@@ -16,6 +17,8 @@ export type Section = {
    * several list pages (Reports, say) can fill this and the shell can render it.
    */
   subNav: NavLink[];
+  /** Staff do not see it in the menu (the server refuses them too). */
+  ownerOnly?: true;
 };
 
 /**
@@ -55,11 +58,15 @@ export const SECTIONS: Section[] = [
     primaryAction: { label: "Add item", href: "/items/new" },
     subNav: [],
   },
+  { href: "/summary", label: "Summary", short: "Summary", icon: ChartColumn, subNav: [], ownerOnly: true },
   { href: "/settings", label: "Firm settings", short: "Firm", icon: Settings, subNav: [] },
 ];
 
 /** The phone bar holds this many places; the last one is always "More". */
 export const PHONE_BAR_SLOTS = 5;
+
+/** What this person sees in the menu. */
+export const sectionsFor = (role: Role | undefined): Section[] => SECTIONS.filter((s) => !s.ownerOnly || role === "owner");
 
 export function sectionFor(pathname: string): Section | undefined {
   return SECTIONS.find((s) => pathname === s.href || pathname.startsWith(`${s.href}/`));
