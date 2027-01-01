@@ -7,7 +7,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
+import { moveToNextField } from "@/components/bills/new-bill/parts";
 import { useUnsavedChanges } from "@/components/shell/navigation-guard";
+import { POPUP_SAVE_KEY } from "@/components/ui/form-dialog";
 import { Card, Field, SelectField, TextareaField, btnPrimary } from "@/components/ui/kit";
 import { errorMessage, isApiError } from "@/lib/api/client";
 import { createContact, updateContact } from "@/lib/api/contacts";
@@ -35,14 +37,20 @@ export function CustomerForm({
   firmId,
   saved,
   startType = "customer",
+  startName = "",
   onFinished,
+  onSaved,
   footer,
 }: {
   firmId: string;
   saved?: Contact;
   /** Type picked at the start on Add (Add supplier opens with Supplier). */
   startType?: ContactType;
+  /** Name filled in at the start on Add. */
+  startName?: string;
   onFinished: () => void;
+  /** In a popup: gets the saved party, and the page stays where it is. Only parties that can be billed are offered. */
+  onSaved?: (contact: Contact) => void;
   /** Extra controls under the form, like Delete on the edit page. */
   footer?: React.ReactNode;
 }) {
@@ -52,7 +60,7 @@ export function CustomerForm({
   const [done, setDone] = useState(false);
   const schema = useMemo(() => contactSchema(saved), [saved]);
 
-  const form = useForm<ContactFormValues>({ resolver: zodResolver(schema), defaultValues: contactDefaults(saved, startType) });
+  const form = useForm<ContactFormValues>({ resolver: zodResolver(schema), defaultValues: { ...contactDefaults(saved, startType), ...(startName && { name: startName }) } });
   const { register, control, setError, setValue, formState } = form;
   const { errors, isDirty } = formState;
   useUnsavedChanges(isDirty && !done, onFinished);
@@ -66,6 +74,7 @@ export function CustomerForm({
   }, [gstinState, setValue, formState.isSubmitted]);
 
   const save = useMutation({
+    mutationKey: POPUP_SAVE_KEY,
     mutationFn: (values: ContactFormValues) => {
       const body = toContactBody(values);
       if (!saved) return createContact(body);
@@ -80,6 +89,10 @@ export function CustomerForm({
       void queryClient.invalidateQueries({ queryKey: keys.accounts(firmId) });
       queryClient.setQueryData(keys.contact(firmId, contact.id), contact);
       toast.success("Saved");
+      if (onSaved) {
+        onSaved(contact);
+        return;
+      }
       // Edit goes back to the party page it came from; Add goes to the list.
       router.push(saved ? `/customers/${contact.id}` : "/customers");
     },
@@ -109,10 +122,12 @@ export function CustomerForm({
   });
 
   const busy = save.isPending || done;
+  const types = onSaved ? CONTACT_TYPES.filter((t) => t.value !== "supplier") : CONTACT_TYPES;
 
   return (
     <form
       noValidate
+      onKeyDown={onSaved && moveToNextField}
       onSubmit={form.handleSubmit(
         (values) => {
           setServerError(null);
@@ -126,7 +141,7 @@ export function CustomerForm({
         <Field
           label="Name"
           autoComplete="off"
-          autoFocus={!saved}
+          autoFocus={!saved && !onSaved}
           className="sm:col-span-2"
           error={errors.name?.message}
           {...register("name")}
@@ -134,8 +149,8 @@ export function CustomerForm({
 
         <fieldset className="sm:col-span-2">
           <legend className="mb-2 font-medium">Type</legend>
-          <div className="grid grid-cols-3 gap-2">
-            {CONTACT_TYPES.map((t) => (
+          <div className={cn("grid gap-2", onSaved ? "grid-cols-2" : "grid-cols-3")}>
+            {types.map((t) => (
               <label
                 key={t.value}
                 className={cn(
@@ -153,7 +168,7 @@ export function CustomerForm({
           </p>
         </fieldset>
 
-        <Field label="City" autoComplete="off" error={errors.city?.message} {...register("city")} />
+        <Field label="City" autoComplete="off" data-autofocus={onSaved ? "" : undefined} error={errors.city?.message} {...register("city")} />
         <Field
           label="Phone (optional)"
           inputMode="numeric"

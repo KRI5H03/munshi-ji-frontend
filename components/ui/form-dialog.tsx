@@ -2,6 +2,10 @@
 
 import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
+import { cn } from "@/lib/utils";
+
+/** Forms that can sit in a popup save under this key, so the popup knows it is busy (useIsMutating). */
+export const POPUP_SAVE_KEY = ["popup-save"] as const;
 
 /**
  * An in-page dialog that holds a small form (never window.prompt).
@@ -14,6 +18,7 @@ export function FormDialog({
   title,
   description,
   busy,
+  wide,
   onClose,
   children,
 }: {
@@ -21,6 +26,8 @@ export function FormDialog({
   title: React.ReactNode;
   description?: React.ReactNode;
   busy?: boolean;
+  /** Room for a form with two columns. */
+  wide?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }) {
@@ -55,7 +62,10 @@ export function FormDialog({
       // React passes events up its own tree even out of a portal: a submit here must not
       // reach a form the dialog was opened from (like Edit item).
       onSubmit={(event) => event.stopPropagation()}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-border bg-card p-0 text-foreground shadow-xl backdrop:bg-black/40"
+      className={cn(
+        "m-auto rounded-xl border border-border bg-card p-0 text-foreground shadow-xl backdrop:bg-black/40",
+        wide ? "w-[min(50rem,calc(100vw-2rem))]" : "w-[min(32rem,calc(100vw-2rem))]",
+      )}
     >
       {/* Rendered only while open, so every opening starts with a fresh form. */}
       {open && (

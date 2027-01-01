@@ -173,5 +173,65 @@ for (const i of runs) {
       await page.keyboard.press("?");
       await expect(page.getByRole("dialog", { name: "Keys" })).toContainText("Ctrl + P");
     });
+
+    test("customer not found: Add <name> opens the form in a popup; the bill keeps what was typed", { tag: ["@billing", "@customers"] }, async ({ page }) => {
+      const { t, api, item } = await firm(page, `NWC${i}`);
+      await makeContact(api, { name: `${t} SUPP`, contactType: "supplier", city: "Agra", stateCode: "09" });
+      await page.goto("/bills/new");
+      await choose(page, /Add (another )?item/, item.designNo, item.designNo);
+      await pieces(page, 1).fill("3");
+      await rate(page, 1).fill("500");
+      await page.getByLabel("Discount 1 (%)").fill("10");
+
+      // One letter off an existing name: the match comes first, Add is the last choice.
+      await customerBox(page).fill(`${t} CUS`);
+      await expect(page.getByRole("option")).toHaveText([new RegExp(`${t} CUST`), `Add ${t} CUS`]);
+      // Exactly an existing name, in any case: nothing to add. A supplier cannot be billed, so it is not a match.
+      await customerBox(page).fill(`${t} cust`.toLowerCase());
+      await expect(page.getByRole("option")).toHaveText([new RegExp(`${t} CUST`)]);
+      await customerBox(page).fill(`${t} SUPP`);
+      await expect(page.getByRole("option")).toHaveText([`Add ${t} SUPP`]);
+
+      // Typed fast, with Enter before the search has answered.
+      const name = `${t} Nayi Dukan`;
+      await customerBox(page).fill(name);
+      await page.keyboard.press("Enter");
+      const popup = page.getByRole("dialog", { name: "Add customer" });
+      await expect(popup.getByLabel("Name")).toHaveValue(name);
+      await expect(popup.getByLabel("City")).toBeFocused();
+      await expect(popup.getByRole("radio", { name: "Supplier" })).toHaveCount(0);
+
+      // Esc closes only the popup, even half filled. The bill and the typed name are still there.
+      await page.keyboard.type("Kanpur");
+      await page.keyboard.press("Escape");
+      await expect(popup).toHaveCount(0);
+      await expect(page).toHaveURL(/\/bills\/new$/);
+      await expect(customerBox(page)).toBeFocused();
+      await expect(customerBox(page)).toHaveValue(name);
+      await expect(pieces(page, 1)).toHaveValue("3");
+      // The bill is still guarded: leaving asks first.
+      await page.getByRole("link", { name: "Back to bills" }).click();
+      const ask = page.getByRole("dialog", { name: "Discard changes?" });
+      await expect(ask).toBeVisible();
+      await ask.getByRole("button", { name: "Keep editing" }).click();
+
+      // Again, and save with Ctrl+S: first a missing state, then right. No bill is saved by it.
+      await customerBox(page).focus();
+      await page.getByRole("option", { name: `Add ${name}` }).click();
+      await page.keyboard.type("Kanpur");
+      await page.keyboard.press("ControlOrMeta+s");
+      await expect(popup.getByText("Choose the state, or enter a GSTIN")).toBeVisible();
+      await popup.getByLabel("State").selectOption("09");
+      await page.keyboard.press("ControlOrMeta+s");
+      await expect(popup).toHaveCount(0);
+      await expect(page.getByText("Kanpur, Uttar Pradesh, no GSTIN")).toBeVisible();
+      await expect(page.getByRole("combobox", { name: "Add another item" })).toBeFocused();
+      await expect(pieces(page, 1)).toHaveValue("3");
+      await expect(rate(page, 1)).toHaveValue("500");
+      await expect(page.getByLabel("Discount 1 (%)")).toHaveValue("10");
+      expect(await billCount(api)).toBe(0);
+      // 3 x 500 - 10% = 1,350; + 5% = 1,417.50, rounded to 1,418.
+      expect((await saveBill(page)).grandTotal).toBe(141_800);
+    });
   });
 }

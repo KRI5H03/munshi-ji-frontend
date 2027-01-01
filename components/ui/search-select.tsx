@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, useState } from "react";
-import { useQuery, type QueryKey } from "@tanstack/react-query";
-import { Search } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { Plus, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { inputCls } from "@/components/ui/kit";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -29,6 +29,11 @@ type Props<T> = {
   filter?: (option: T) => boolean;
   onSelect: (option: T) => void;
   emptyText: (search: string) => string;
+  /**
+   * Offers "Add <typed text>" under the matches, unless one of them is exactly what was typed.
+   * With no match at all it is the one thing to pick, so Enter opens it.
+   */
+  add?: { isSame: (option: T, text: string) => boolean; onAdd: (text: string) => void };
   error?: string;
   hint?: string;
   autoFocus?: boolean;
@@ -57,6 +62,7 @@ export function SearchSelect<T>(props: Props<T>) {
     filter = () => true,
     onSelect,
     emptyText,
+    add,
     error,
     hint,
     autoFocus,
@@ -69,37 +75,74 @@ export function SearchSelect<T>(props: Props<T>) {
   const listId = `${id}-list`;
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
+  // Null until an arrow key or the mouse chooses: then it is the first match that can be picked.
+  const [active, setActive] = useState<number | null>(null);
   // Enter picks from the list only once you have typed or used the arrows. The list also opens
   // when Enter lands here from the field before, and a second Enter must move on, not pick.
   const [engaged, setEngaged] = useState(false);
   const search = useDebouncedValue(text.trim(), 250);
 
-  const query = useQuery({
-    queryKey: queryKey(search),
-    queryFn: ({ signal }) => fetch(search, signal),
-    enabled: enabled && open,
+  const queryClient = useQueryClient();
+  const typed = useRef(""); // what the box holds now, for an answer that comes back later
+  const request = (q: string) => ({
+    queryKey: queryKey(q),
+    queryFn: ({ signal }: { signal: AbortSignal }) => fetch(q, signal),
     staleTime: 15_000,
   });
+  const query = useQuery({ ...request(search), enabled: enabled && open });
   const options = (query.data ?? []).filter(filter);
-  const pickable = options.map((o) => !isDisabled(o));
-  const activeIndex = pickable[active] ? active : pickable.indexOf(true);
+  /** The list on screen answers what is in the box (not what was there a moment ago). */
+  const upToDate = search === text.trim() && query.isSuccess;
+  const canAdd = (found: T[], q: string) => Boolean(add) && q !== "" && !found.some((o) => add!.isSame(o, q));
+  const showAdd = upToDate && canAdd(options, search);
+  // The "Add" row, when there is one, is the last row.
+  const pickable = [...options.map((o) => !isDisabled(o)), ...(showAdd ? [true] : [])];
+  // Matches that are all greyed out: do not fall through to Add, the arrow keys still reach it.
+  const first = options.length > 0 ? options.findIndex((o) => !isDisabled(o)) : pickable.indexOf(true);
+  const activeIndex = active !== null && pickable[active] ? active : first;
 
   function move(step: 1 | -1) {
     if (!pickable.includes(true)) return;
-    let next = activeIndex;
-    do next = (next + step + options.length) % options.length;
+    let next = activeIndex === -1 && step === -1 ? pickable.length : activeIndex;
+    do next = (next + step + pickable.length) % pickable.length;
     while (!pickable[next]);
     setActive(next);
     document.getElementById(`${id}-opt-${next}`)?.scrollIntoView({ block: "nearest" });
   }
 
+  function clear() {
+    setText("");
+    typed.current = "";
+    setOpen(false);
+    setActive(null);
+    setEngaged(false);
+  }
+
   function pick(option: T) {
     onSelect(option);
-    setText("");
+    clear();
+  }
+
+  /** The typed text stays in the box: closing the popup without saving loses nothing. */
+  function addNew(name: string) {
     setOpen(false);
-    setActive(0);
+    setActive(null);
     setEngaged(false);
+    add?.onAdd(name);
+  }
+
+  /** Enter came before the matches did (fast typing): get them, then do what Enter does. */
+  async function pickWhenFound(q: string) {
+    let found: T[];
+    try {
+      found = (await queryClient.fetchQuery(request(q))).filter(filter);
+    } catch {
+      return; // the list shows the error
+    }
+    if (typed.current.trim() !== q) return; // typed on, or picked already
+    const option = found.find((o) => !isDisabled(o));
+    if (option) pick(option);
+    else if (found.length === 0 && canAdd(found, q)) addNew(q);
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -109,11 +152,17 @@ export function SearchSelect<T>(props: Props<T>) {
       if (!open) setOpen(true);
       else move(event.key === "ArrowDown" ? 1 : -1);
     } else if (event.key === "Enter") {
-      const option = options[activeIndex];
+      if (event.nativeEvent.isComposing) return;
+      const q = text.trim();
       // With the list open and a match to pick, Enter picks it; otherwise the form moves on.
-      if (open && engaged && option && pickable[activeIndex]) {
+      if (open && engaged && q !== "" && !upToDate && !query.isError) {
         event.preventDefault();
-        pick(option);
+        if (!event.repeat) void pickWhenFound(q);
+      } else if (open && engaged && pickable[activeIndex]) {
+        event.preventDefault();
+        const option = options[activeIndex];
+        if (option) pick(option);
+        else addNew(search);
       }
     } else if (event.key === "Escape" && open) {
       event.preventDefault();
@@ -142,7 +191,7 @@ export function SearchSelect<T>(props: Props<T>) {
           aria-expanded={showList}
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-activedescendant={showList && options[activeIndex] ? `${id}-opt-${activeIndex}` : undefined}
+          aria-activedescendant={showList && pickable[activeIndex] ? `${id}-opt-${activeIndex}` : undefined}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           autoComplete="off"
@@ -151,8 +200,9 @@ export function SearchSelect<T>(props: Props<T>) {
           placeholder={placeholder}
           onChange={(e) => {
             setText(e.target.value);
+            typed.current = e.target.value;
             setOpen(true);
-            setActive(0);
+            setActive(null);
             setEngaged(true);
           }}
           onFocus={() => setOpen(true)}
@@ -195,6 +245,22 @@ export function SearchSelect<T>(props: Props<T>) {
                 </li>
               );
             })}
+            {showAdd && (
+              <li
+                id={`${id}-opt-${options.length}`}
+                role="option"
+                aria-selected={activeIndex === options.length}
+                onMouseEnter={() => setActive(options.length)}
+                onClick={() => addNew(search)}
+                className={cn(
+                  "flex cursor-pointer items-center gap-2 px-4 py-3 text-lg font-semibold text-accent-foreground",
+                  activeIndex === options.length && "bg-accent",
+                )}
+              >
+                <Plus className="size-5 shrink-0" aria-hidden />
+                <span className="min-w-0 truncate">Add {search}</span>
+              </li>
+            )}
           </ul>
           {query.isPending && <p className="px-4 py-3 text-muted-foreground">Searching</p>}
           {query.isError && (

@@ -112,7 +112,8 @@ export function moveToNextField(event: React.KeyboardEvent<HTMLFormElement>, { s
   if (event.key !== "Enter" || event.defaultPrevented || event.nativeEvent.isComposing) return;
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
   const target = event.target;
-  if (!(target instanceof HTMLInputElement) || ["checkbox", "radio", "submit", "button"].includes(target.type)) return;
+  const typing = target instanceof HTMLInputElement && !["checkbox", "submit", "button"].includes(target.type);
+  if (!typing && !(target instanceof HTMLSelectElement)) return;
   event.preventDefault();
   const fields = [
     ...event.currentTarget.querySelectorAll<HTMLElement>(

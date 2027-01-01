@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -17,8 +17,11 @@ type Guard = {
   confirmLeave: (leave: () => void) => void;
   /** Whether a form on the page has unsaved changes. */
   isBlocked: () => boolean;
-  /** `onDiscard` runs if the person chooses "Discard changes". */
-  setBlocked: (blocked: boolean, onDiscard?: () => void) => void;
+  /**
+   * `form` tells forms apart: a popup's form over a half-typed bill has its own entry, so closing the
+   * popup does not unguard the bill. `onDiscard` runs if the person chooses "Discard changes".
+   */
+  setBlocked: (form: string, blocked: boolean, onDiscard?: () => void) => void;
 };
 
 const GuardContext = createContext<Guard | null>(null);
@@ -31,20 +34,19 @@ function useGuard(): Guard {
 
 export function NavigationGuardProvider({ children }: { children: React.ReactNode }) {
   // A ref, not state: links read it when clicked, and typing must not re-render the shell.
-  const blocked = useRef(false);
-  const discardHandler = useRef<(() => void) | undefined>(undefined);
+  const blocked = useRef(new Map<string, (() => void) | undefined>());
   const [pending, setPending] = useState<(() => void) | null>(null);
 
   const guard = useMemo<Guard>(
     () => ({
       confirmLeave: (leave) => {
-        if (blocked.current) setPending(() => leave);
+        if (blocked.current.size > 0) setPending(() => leave);
         else leave();
       },
-      isBlocked: () => blocked.current,
-      setBlocked: (value, onDiscard) => {
-        blocked.current = value;
-        discardHandler.current = value ? onDiscard : undefined;
+      isBlocked: () => blocked.current.size > 0,
+      setBlocked: (form, value, onDiscard) => {
+        if (value) blocked.current.set(form, onDiscard);
+        else blocked.current.delete(form);
       },
     }),
     [],
@@ -61,11 +63,10 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
         onKeep={() => setPending(null)}
         onConfirm={() => {
           const leave = pending;
-          const onDiscard = discardHandler.current;
-          blocked.current = false;
-          discardHandler.current = undefined;
+          const discards = [...blocked.current.values()];
+          blocked.current.clear();
           setPending(null);
-          onDiscard?.();
+          for (const onDiscard of discards) onDiscard?.();
           leave?.();
         }}
       >
@@ -81,21 +82,22 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
  */
 export function useUnsavedChanges(isDirty: boolean, onDiscard?: () => void) {
   const { setBlocked } = useGuard();
+  const form = useId();
   const discard = useRef(onDiscard);
   useEffect(() => {
     discard.current = onDiscard;
   });
 
   useEffect(() => {
-    setBlocked(isDirty, () => discard.current?.());
+    setBlocked(form, isDirty, () => discard.current?.());
     if (!isDirty) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => {
       window.removeEventListener("beforeunload", onBeforeUnload);
-      setBlocked(false);
+      setBlocked(form, false);
     };
-  }, [isDirty, setBlocked]);
+  }, [form, isDirty, setBlocked]);
 }
 
 /** For buttons that leave the page, like Log out. */

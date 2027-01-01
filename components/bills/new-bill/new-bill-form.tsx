@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 import { useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
 import { toast } from "sonner";
@@ -16,13 +16,15 @@ import {
   useSaveShortcut,
 } from "@/components/bills/new-bill/parts";
 import { TotalsPanel } from "@/components/bills/new-bill/totals-panel";
+import { CustomerForm } from "@/components/customers/customer-form";
 import { useUnsavedChanges } from "@/components/shell/navigation-guard";
+import { FormDialog, POPUP_SAVE_KEY } from "@/components/ui/form-dialog";
 import { Card, Field } from "@/components/ui/kit";
 import { SearchSelect } from "@/components/ui/search-select";
 import { useTrackStock } from "@/hooks/use-track-stock";
 import { getProfile } from "@/lib/api/business";
 import { errorMessage, isApiError } from "@/lib/api/client";
-import { canBeBilled, listContacts } from "@/lib/api/contacts";
+import { canBeBilled, listContacts, listCustomers } from "@/lib/api/contacts";
 import { applyFieldErrors } from "@/lib/api/form-errors";
 import { createSale, type CreateSaleBody } from "@/lib/api/sales";
 import { livePreview } from "@/lib/bill/live-preview";
@@ -39,6 +41,25 @@ import {
 } from "@/lib/schemas/sale";
 import type { Contact, Invoice, Item } from "@/lib/types";
 import { newUuid } from "@/lib/uuid";
+
+/** After React has drawn the change (and closed a popup). */
+const focusLater = (id: string) => window.setTimeout(() => document.getElementById(id)?.focus(), 0);
+
+/** "ram  traders" typed for RAM TRADERS is the same name. */
+const sameText = (a: string, b: string) => {
+  const plain = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+  return plain(a) === plain(b);
+};
+
+/** A popup over the bill with an existing form in it. Esc closes only the popup; while it saves it stays open. */
+function AddDialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const busy = useIsMutating({ mutationKey: POPUP_SAVE_KEY }) > 0;
+  return (
+    <FormDialog open wide title={title} busy={busy} onClose={onClose}>
+      {children}
+    </FormDialog>
+  );
+}
 
 export const CUSTOMER_SEARCH_ID = "customer-search";
 
@@ -62,6 +83,7 @@ export function NewBillForm({
   const formRef = useRef<HTMLFormElement>(null);
   const customerSearchRef = useRef<HTMLInputElement>(null);
   const shippingRef = useRef<HTMLDetailsElement>(null);
+  const [popup, setPopup] = useState<{ add: "customer" | "item"; name: string } | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   // Set at once, before any redraw: a second key press in the same moment finds it taken.
   const saving = useRef(false);
@@ -154,7 +176,7 @@ export function NewBillForm({
     setValue("billedTo", contact, { shouldDirty: true });
     clearErrors("billedTo");
     // Pieces and rate come next.
-    window.setTimeout(() => document.getElementById(ADD_ITEM_ID)?.focus(), 0);
+    focusLater(ADD_ITEM_ID);
   }
 
   function addItem(item: Item) {
@@ -185,6 +207,7 @@ export function NewBillForm({
   }
 
   return (
+    <>
     <form
       ref={formRef}
       noValidate
@@ -216,14 +239,18 @@ export function NewBillForm({
                 placeholder="Search customer name or city"
                 inputRef={customerSearchRef}
                 enabled
-                queryKey={(s) => keys.contactsSearch(firmId, s)}
-                fetch={listContacts}
+                queryKey={(s) => keys.customersSearch(firmId, s)}
+                fetch={listCustomers}
                 filter={canBeBilled}
                 getKey={(c) => c.id}
                 getText={(c) => `${c.name}, ${c.city}`}
                 renderOption={(c) => <ContactOption contact={c} />}
                 onSelect={chooseCustomer}
-                emptyText={(s) => (s ? `No customer matches “${s}”` : "No customers yet. Add one under Customers.")}
+                emptyText={(s) => (s ? `No customer matches “${s}”` : "No customers yet. Type a name to add one.")}
+                add={{
+                  isSame: (c, text) => sameText(c.name, text),
+                  onAdd: (name) => setPopup({ add: "customer", name }),
+                }}
                 error={errors.billedTo?.message}
               />
             )}
@@ -345,5 +372,26 @@ export function NewBillForm({
         }
       />
     </form>
+    {/* Outside the bill's <form>: keys pressed in the popup must not reach the bill. */}
+    {popup?.add === "customer" && (
+      <AddDialog
+        title="Add customer"
+        onClose={() => {
+          setPopup(null);
+          focusLater(CUSTOMER_SEARCH_ID);
+        }}
+      >
+        <CustomerForm
+          firmId={firmId}
+          startName={popup.name}
+          onFinished={() => {}}
+          onSaved={(contact) => {
+            setPopup(null);
+            chooseCustomer(contact);
+          }}
+        />
+      </AddDialog>
+    )}
+    </>
   );
 }
