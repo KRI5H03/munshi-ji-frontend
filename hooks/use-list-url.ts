@@ -35,7 +35,9 @@ export function useListUrl() {
   }, [params]);
 
   const live = useCallback(() => (typeof window === "undefined" ? params.toString() : window.location.search), [params]);
-  const href = useCallback((patch: Patch) => withPatch(pathname, live(), patch), [pathname, live]);
+  // For links drawn on the page: from the same values as the rest of the page. The window's address
+  // changes a moment later, so links made from it could still carry the old sort or filter.
+  const href = useCallback((patch: Patch) => withPatch(pathname, params.toString(), patch), [pathname, params]);
 
   /** "replace" for typing and toggles (no extra Back step); "push" for a click that should be undoable. */
   const set = useCallback(
