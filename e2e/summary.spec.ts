@@ -356,7 +356,8 @@ for (const i of runs) {
     test("Back and Esc follow the trail to its start: bill, party, the same bill; also after a reload", { tag: ["@summary"] }, async ({ page }) => {
       const { april, customer } = await firmWithBills(page, tag(`STR${i}`));
       const month = "/summary/2026-27/2026-04";
-      const sheet = page.locator(".sheet").first();
+      // With its number: an empty sheet is drawn before the app has started, and Back is then a plain link.
+      const sheet = page.locator(".sheet").filter({ hasText: april.invoiceNo }).first();
       const sales = page.getByRole("table", { name: "Sale bills" });
       for (const how of ["Esc", "link"]) {
         await page.goto(month);
