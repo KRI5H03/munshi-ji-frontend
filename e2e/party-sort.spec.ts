@@ -59,3 +59,18 @@ for (const i of runs) {
     });
   });
 }
+
+test("searching and then sorting at once keeps both, also on a slow line", { tag: ["@customers", "@fixes"] }, async ({ page }) => {
+  await page.goto("/customers");
+  await expect(page.locator("table tbody tr").first()).toBeVisible();
+  // The address changes only when the server answers: slow that down.
+  await page.route(/[?&]_rsc=/, async (route) => {
+    await new Promise((ok) => setTimeout(ok, 600));
+    await route.continue();
+  });
+  await page.getByLabel("Search customers and suppliers").fill("E2E");
+  await page.getByLabel("Sort by").selectOption("Owes us most"); // the search reaches the address 0.3 s after this
+  await expect(page).toHaveURL(/q=E2E/);
+  await expect(page).toHaveURL(/sort=owes_us/);
+  await expect(page.getByLabel("Sort by")).toHaveValue("owes_us");
+});
