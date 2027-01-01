@@ -368,16 +368,17 @@ for (const i of runs) {
         await expect(sheet).toBeVisible();
         await page.reload();
         await expect(sheet).toBeVisible();
-        const seen: string[] = [];
-        for (let k = 0; k < 3; k++) {
-          const from = page.url();
+        // One step back each time. Waiting for the page itself: its address changes a moment earlier.
+        for (const [path, drawn] of [
+          [`/customers/${customer.id}`, sales],
+          [`/bills/${april.id}`, sheet],
+          [month, page.getByRole("table", { name: "Bills" })],
+        ] as const) {
           if (how === "Esc") await page.keyboard.press("Escape");
           else await page.getByRole("link", { name: /^Back to/ }).click();
-          await expect(page).not.toHaveURL(from);
-          seen.push(new URL(page.url()).pathname);
-          await expect(page.locator("main table").first()).toBeVisible();
+          await expect(drawn).toBeVisible();
+          await expect(page).toHaveURL(new RegExp(`${path}$`));
         }
-        expect(seen).toEqual([`/customers/${customer.id}`, `/bills/${april.id}`, month]);
       }
     });
 

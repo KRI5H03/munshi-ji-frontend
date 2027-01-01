@@ -29,9 +29,16 @@ for (const i of runs) {
     const box = (name: string) => page.getByLabel(name, { exact: true });
     const save = page.getByRole("button", { name: "Change password" });
     const fill = async (now: string, next: string, again: string) => {
-      await box("Current password").fill(now);
-      await box("New password").fill(next);
-      await box("New password again").fill(again);
+      // After an error the form puts the cursor in the wrong box a moment later. A person types after that;
+      // the test can be faster, and its text then lands in the other box. So check the boxes first.
+      await expect(async () => {
+        await box("Current password").fill(now);
+        await box("New password").fill(next);
+        await box("New password again").fill(again);
+        await expect(box("Current password")).toHaveValue(now, { timeout: 100 });
+        await expect(box("New password")).toHaveValue(next, { timeout: 100 });
+        await expect(box("New password again")).toHaveValue(again, { timeout: 100 });
+      }).toPass();
       await save.click();
     };
     await fill(old, "short", "short");
