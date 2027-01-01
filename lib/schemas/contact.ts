@@ -16,7 +16,6 @@ export type ContactFormValues = {
   gstin: string;
   stateCode: string;
   pan: string;
-  aadhaar: string;
   phone: string;
 };
 
@@ -28,7 +27,6 @@ export const CONTACT_FIELDS = [
   "gstin",
   "stateCode",
   "pan",
-  "aadhaar",
   "phone",
 ] as const satisfies readonly (keyof ContactFormValues)[];
 
@@ -71,10 +69,6 @@ export function contactSchema(saved?: Contact) {
         .toUpperCase()
         .refine((v) => !v || PAN_PATTERN.test(v), "A PAN looks like ABCDE1234F")
         .superRefine(keepFilled("pan", "PAN")),
-      aadhaar: z
-        .string()
-        .trim()
-        .refine((v) => !v || /^\d{12}$/.test(v.replace(/\s/g, "")), "Aadhaar is 12 digits"),
       phone: z
         .string()
         .trim()
@@ -97,8 +91,6 @@ export function contactDefaults(contact?: Contact, startType: ContactType = "cus
     gstin: contact?.gstin ?? "",
     stateCode: contact?.stateCode ?? "",
     pan: contact?.pan ?? "",
-    // The API returns the Aadhaar number only in stored form; it is never shown back.
-    aadhaar: "",
     phone: contact?.phone ?? "",
   };
 }
@@ -116,7 +108,6 @@ export function toContactBody(v: ContactFormValues): ContactBody {
     // With a GSTIN the server takes the state from it; sending both only invites a mismatch.
     stateCode: gstin ? undefined : v.stateCode,
     pan: opt(v.pan)?.toUpperCase(),
-    aadhaar: opt(v.aadhaar.replace(/\s/g, "")),
     phone: opt(v.phone.replace(/\s/g, "")),
   };
 }
@@ -134,7 +125,6 @@ export function changedFields(body: ContactBody, saved: Contact): Partial<Contac
   if (body.gstin !== undefined && body.gstin !== saved.gstin) set("gstin", body.gstin);
   if (!body.gstin && body.stateCode !== undefined && body.stateCode !== saved.stateCode) set("stateCode", body.stateCode);
   if (body.pan !== undefined && body.pan !== saved.pan) set("pan", body.pan);
-  if (body.aadhaar !== undefined) set("aadhaar", body.aadhaar);
   if (body.phone !== undefined && body.phone !== saved.phone) set("phone", body.phone);
   return changes;
 }

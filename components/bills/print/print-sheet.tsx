@@ -1,3 +1,4 @@
+import { PartyLink } from "@/components/customers/party-link";
 import { amountInWords } from "@/lib/amount-in-words";
 import { formatBp, formatDateNumeric, formatPaise, formatPercentMilli, formatPhone } from "@/lib/money";
 import { formatQty, formatUnit, groupTaxByRate, totalQuantity } from "@/lib/print";
@@ -5,6 +6,7 @@ import { stateName } from "@/lib/states";
 import type { Business, Invoice, SaleDetail } from "@/lib/types";
 
 type Party = {
+  id: string;
   name: string | null;
   address: string | null;
   pan: string | null;
@@ -31,15 +33,17 @@ function PartyBox({ title, party }: { title: string; party: Party }) {
   return (
     <div className="p-[2mm]">
       <p className="italic">{title} :</p>
-      <p className="text-[11pt] font-bold">{party.name ?? ""}</p>
+      <p className="text-[11pt] font-bold">
+        {/* A link on screen only: on paper, and in a PDF sent to the customer, it is plain text. */}
+        <PartyLink id={party.id} name={party.name ?? ""} className="print:hidden" />
+        <span className="hidden print:inline">{party.name ?? ""}</span>
+      </p>
       <p className="min-h-[2.8em]">{party.address ?? ""}</p>
       <Rows
         labelWidth="31mm"
         rows={[
           ["Party PAN", party.pan],
           ["Party Mobile No", party.phone ? formatPhone(party.phone) : null],
-          // The API returns the Aadhaar number only in encrypted form, so it cannot be printed yet.
-          ["Party Aadhaar No", null],
           ["GSTIN / UIN", party.gstin?.trim() || "—"],
         ]}
       />
@@ -51,6 +55,7 @@ function shippedTo(invoice: Invoice): Party {
   // Busy repeats the billed-to party when goods go to the same place.
   if (!invoice.shippedToContactId) return billedTo(invoice);
   return {
+    id: invoice.shippedToContactId,
     name: invoice.shippedToName,
     address: invoice.shippedToAddress,
     pan: invoice.shippedToPan,
@@ -61,6 +66,7 @@ function shippedTo(invoice: Invoice): Party {
 
 function billedTo(invoice: Invoice): Party {
   return {
+    id: invoice.billedToContactId,
     name: invoice.billedToName,
     address: invoice.billedToAddress,
     pan: invoice.billedToPan,

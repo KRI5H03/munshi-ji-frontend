@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, Printer } from "lucide-react";
 import { CancelBillButton } from "@/components/bills/print/cancel-bill";
 import { PrintSheet } from "@/components/bills/print/print-sheet";
+import { PartyLink } from "@/components/customers/party-link";
 import { Card, btnOutline, btnPrimary } from "@/components/ui/kit";
 import { ListError } from "@/components/ui/list-states";
 import { useFirmId } from "@/hooks/use-firm-id";
@@ -90,7 +91,7 @@ function BillViewLoaded({ firmId, id }: { firmId: string; id: string }) {
         <div className="min-w-0">
           <h1 className="num text-3xl font-bold tracking-tight">Bill {invoice.invoiceNo}</h1>
           <p className="mt-1 text-lg text-muted-foreground">
-            {invoice.billedToName}, {formatDate(invoice.date)}, <span className="num">{formatRupees(invoice.grandTotal)}</span>
+            <PartyLink id={invoice.billedToContactId} name={invoice.billedToName} />, {formatDate(invoice.date)}, <span className="num">{formatRupees(invoice.grandTotal)}</span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">

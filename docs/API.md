@@ -191,7 +191,6 @@ type Contact = {
   address: string | null;
   stateCode: string;        // "09"
   gstin: string | null; pan: string | null;
-  aadhaarEncrypted: string | null;
   phone: string | null;
   deletedAt: string | null; createdAt: string; updatedAt: string;
 };
@@ -207,7 +206,6 @@ type Contact = {
 | `gstin` | one of these two | valid GSTIN (uppercased) |
 | `stateCode` | one of these two | 2 digits |
 | `pan` | no | valid PAN |
-| `aadhaar` | no | 12 digits |
 | `phone` | no | 10 digits |
 
 If `gstin` is given, the state code is taken from it. If both are given they
@@ -242,6 +240,11 @@ they are. (A field cannot be cleared back to empty yet.)
 
 Errors: as GET, plus `400 VALIDATION_FAILED`, `400 STATE_MISMATCH`,
 `400 INVALID_STATE`, `409 ALREADY_EXISTS`.
+
+`409 PARTY_TYPE_IN_USE`: the new type would hide a side that still has active
+bills, payments or an opening balance. Show `message` ("Can't change RAMU to
+Customer: it still has 2 purchase bills as a supplier, which would be hidden.
+Choose Both instead."). Cancelled bills and payments do not count.
 
 ### `DELETE /api/contacts/:id` — Firm
 Soft delete — old bills keep their copy of the details.
@@ -374,12 +377,12 @@ type Invoice = {
   // billed-to snapshot (copied at billing time; never changes later)
   billedToContactId: string; billedToName: string; billedToAddress: string | null;
   billedToGstin: string | null; billedToPan: string | null;
-  billedToAadhaarEncrypted: string | null; billedToPhone: string | null;
+  billedToPhone: string | null;
   billedToStateCode: string;
   // shipped-to snapshot (all null if not sent)
   shippedToContactId: string | null; shippedToName: string | null;
   shippedToAddress: string | null; shippedToGstin: string | null;
-  shippedToPan: string | null; shippedToAadhaarEncrypted: string | null;
+  shippedToPan: string | null;
   shippedToPhone: string | null; shippedToStateCode: string | null;
   placeOfSupply: string; reverseCharge: boolean;
   grRrNo: string | null; transport: string | null;
@@ -407,7 +410,8 @@ Light rows only, for the bill list:
 {
   "sales": [
     { "id": "uuid", "invoiceNo": "2/2026-27", "date": "2026-11-16",
-      "billedToName": "VISHAL GARMENTS", "grandTotal": 89300, "status": "active" }
+      "billedToContactId": "uuid", "billedToName": "VISHAL GARMENTS",
+      "grandTotal": 89300, "status": "active" }
   ]
 }
 ```

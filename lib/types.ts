@@ -60,7 +60,6 @@ export type Contact = {
   stateCode: string;
   gstin: string | null;
   pan: string | null;
-  aadhaarEncrypted: string | null;
   phone: string | null;
   deletedAt: string | null;
   createdAt: string;
@@ -105,7 +104,6 @@ type InvoiceBase = {
   billedToAddress: string | null;
   billedToGstin: string | null;
   billedToPan: string | null;
-  billedToAadhaarEncrypted: string | null;
   billedToPhone: string | null;
   billedToStateCode: string;
   shippedToContactId: string | null;
@@ -113,7 +111,6 @@ type InvoiceBase = {
   shippedToAddress: string | null;
   shippedToGstin: string | null;
   shippedToPan: string | null;
-  shippedToAadhaarEncrypted: string | null;
   shippedToPhone: string | null;
   shippedToStateCode: string | null;
   placeOfSupply: string;
@@ -195,6 +192,7 @@ export type SaleRow = {
   id: string;
   invoiceNo: string;
   date: string;
+  billedToContactId: string;
   billedToName: string;
   grandTotal: number;
   status: InvoiceStatus;
@@ -214,9 +212,12 @@ export type PurchaseRow = {
   id: string;
   supplierInvoiceNo: string;
   date: string;
+  billedToContactId: string;
   billedToName: string;
   grandTotal: number;
   status: InvoiceStatus;
+  /** Never "part_paid": a purchase is paid in full or not at all. */
+  state: BillState;
 };
 
 /**
@@ -379,4 +380,5 @@ export type ContactUsage = {
   inUse: boolean;
 };
 
-export type ContactWithDues = Contact & { dues: Dues };
+/** billsThisMonth comes only when the list is sorted by it. */
+export type ContactWithDues = Contact & { dues: Dues; billsThisMonth?: number };

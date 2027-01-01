@@ -13,6 +13,7 @@ import { OpenRow } from "@/components/ui/open-row";
 import { ListError, NoSuchPage } from "@/components/ui/list-states";
 import { OrderToggle } from "@/components/ui/order-toggle";
 import { Pager } from "@/components/ui/pager";
+import { StateBadge } from "@/components/ui/state-badge";
 import { MarkPaidButton } from "@/components/payments/mark-paid";
 import { OpeningBalance } from "@/components/payments/opening-balance";
 import { ReceivePaymentButton } from "@/components/payments/receive-payment";
@@ -24,7 +25,6 @@ import { getProfile } from "@/lib/api/business";
 import { getAccount, type AccountQuery } from "@/lib/api/payments";
 import { formatDate, formatRupees } from "@/lib/money";
 import { sortFromUrl } from "@/lib/paging";
-import { STATE_LABEL } from "@/lib/payments";
 import { keys } from "@/lib/query";
 import { SHEET_WIDTHS, statementFilename, statementSheet } from "@/lib/statement";
 import { downloadXlsx, makeXlsx } from "@/lib/xlsx";
@@ -34,7 +34,6 @@ import type {
   AccountSide,
   AccountSideName,
   AccountTab,
-  BillState,
   Contact,
   StatementRow,
 } from "@/lib/types";
@@ -90,22 +89,6 @@ function SummaryCard({ side, which, opening, children }: { side: AccountSide; wh
   );
 }
 
-const STATE_CLS: Record<BillState, string> = {
-  paid: "border-emerald-600/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
-  part_paid: "border-amber-600/40 bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
-  unpaid: "border-destructive/40 bg-destructive/5 text-destructive",
-  cancelled: "border-border bg-muted text-muted-foreground",
-};
-
-function StateBadge({ bill }: { bill: AccountBill }) {
-  return (
-    <span className={cn("inline-flex items-center rounded-md border px-2 text-sm font-semibold", STATE_CLS[bill.state])}>
-      {STATE_LABEL[bill.state]}
-      {bill.state === "part_paid" && <span className="num font-normal">, {formatRupees(bill.due)} due</span>}
-    </span>
-  );
-}
-
 function BillsTable({ firmId, rows, which, contact }: { firmId: string; rows: AccountBill[]; which: AccountSideName; contact: Contact }) {
   const href = (id: string) => (which === "customer" ? `/bills/${id}` : `/purchases/${id}`);
   return (
@@ -135,12 +118,12 @@ function BillsTable({ firmId, rows, which, contact }: { firmId: string; rows: Ac
               </td>
               <td className="num px-4 py-1 text-right whitespace-nowrap">{formatRupees(b.total)}</td>
               <td className="px-4 py-1">
-                <StateBadge bill={b} />
+                <StateBadge state={b.state} due={b.due} />
               </td>
               {which === "supplier" && (
                 <td className="py-1 pl-4 text-right">
                   {b.state === "unpaid" && (
-                    <MarkPaidButton className={btnRow} firmId={firmId} bill={{ id: b.id, billNo: b.billNo, total: b.total, supplierName: contact.name, date: b.date }} />
+                    <MarkPaidButton className={btnRow} firmId={firmId} bill={{ id: b.id, billNo: b.billNo, total: b.total, supplierId: contact.id, supplierName: contact.name, date: b.date }} />
                   )}
                 </td>
               )}

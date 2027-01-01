@@ -1,6 +1,6 @@
 import { api } from "@/lib/api/client";
 import type { Account, AccountSideName, AccountTab, ContactWithDues, Payment, PaymentMode } from "@/lib/types";
-import { PAGE_SIZE, type PageOf, type Paged, type Sort } from "@/lib/paging";
+import { PAGE_SIZE, type PageOf, type Paged, type Sort, type ContactSort } from "@/lib/paging";
 import type { ContactFilter } from "@/lib/schemas/contact";
 
 export const PAYMENT_MODES: { value: PaymentMode; label: string }[] = [
@@ -13,15 +13,15 @@ export const PAYMENT_MODES: { value: PaymentMode; label: string }[] = [
 export const modeLabel = (mode: PaymentMode) => PAYMENT_MODES.find((m) => m.value === mode)?.label ?? mode;
 
 /**
- * GET /api/contacts?withDues=1: one page of the Customers list (A to Z) with what each party owes.
- * Search (name or city) and the All / Customers / Suppliers filter run on the server, over every party.
+ * GET /api/contacts?withDues=1: one page of the Customers list with what each party owes.
+ * Search (name or city), the All / Customers / Suppliers filter and the sort run on the server, over every party.
  */
 export async function listContactsWithDues(
-  { q, type, page }: { q: string; type: ContactFilter; page: number },
+  { q, type, sort, page }: { q: string; type: ContactFilter; sort: ContactSort; page: number },
   signal?: AbortSignal,
 ): Promise<PageOf<ContactWithDues>> {
   const res = await api<{ contacts: ContactWithDues[] } & Paged>("/contacts", {
-    query: { q: q || undefined, type: type === "all" ? undefined : type, withDues: "1", page: String(page), pageSize: String(PAGE_SIZE) },
+    query: { q: q || undefined, type: type === "all" ? undefined : type, sort: sort === "name" ? undefined : sort, withDues: "1", page: String(page), pageSize: String(PAGE_SIZE) },
     signal,
   });
   return { rows: res.contacts, page: res.page, pageSize: res.pageSize, total: res.total };

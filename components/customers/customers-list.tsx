@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
-import { Card, PageHeader, btnOutline, btnPrimary, tableCls } from "@/components/ui/kit";
+import { Card, PageHeader, btnOutline, btnPrimary, selectCls, tableCls } from "@/components/ui/kit";
 import { OpenRow } from "@/components/ui/open-row";
 import { ListError, ListMessage, ListPlaceholder, ListSearch, NoSuchPage } from "@/components/ui/list-states";
 import { Pager } from "@/components/ui/pager";
@@ -12,7 +12,7 @@ import { useListUrl, useUrlSearch } from "@/hooks/use-list-url";
 import { useFirmId } from "@/hooks/use-firm-id";
 import { listContactsWithDues } from "@/lib/api/payments";
 import { formatRupees } from "@/lib/money";
-import { showingText } from "@/lib/paging";
+import { CONTACT_SORTS, contactSortFromUrl, showingText, type ContactSort } from "@/lib/paging";
 import { keys } from "@/lib/query";
 import { contactTypeLabel, type ContactFilter as Filter } from "@/lib/schemas/contact";
 import type { Contact, ContactWithDues } from "@/lib/types";
@@ -53,6 +53,32 @@ function FilterTabs({ value, onChange }: { value: Filter; onChange: (value: Filt
         </button>
       ))}
     </div>
+  );
+}
+
+function SortBy({ value, onChange }: { value: ContactSort; onChange: (s: ContactSort) => void }) {
+  return (
+    <label className="inline-flex items-center gap-2 whitespace-nowrap">
+      Sort by
+      <select className={cn(selectCls, "w-auto")} value={value} onChange={(e) => onChange(contactSortFromUrl(e.target.value))}>
+        {CONTACT_SORTS.map((s) => (
+          <option key={s.value} value={s.value}>
+            {s.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** "12 bills this month", only when the list is sorted by it. */
+function MonthBills({ contact }: { contact: ContactWithDues }) {
+  const n = contact.billsThisMonth;
+  if (n === undefined) return null;
+  return (
+    <span className="num text-sm font-normal text-muted-foreground">
+      {n === 0 ? "No bills" : n === 1 ? "1 bill" : `${n.toLocaleString("en-IN")} bills`} this month
+    </span>
   );
 }
 
@@ -111,6 +137,7 @@ function ContactsTable({ contacts }: { contacts: ContactWithDues[] }) {
                     {c.name}
                   </GuardedLink>
                   <TypeLabel contact={c} />
+                  <MonthBills contact={c} />
                 </span>
               </td>
               <td className="px-4 py-1">{c.city}</td>
@@ -138,6 +165,7 @@ function ContactCards({ contacts }: { contacts: ContactWithDues[] }) {
               <span className="flex flex-wrap items-center gap-2 text-lg font-bold">
                 {c.name}
                 <TypeLabel contact={c} />
+                <MonthBills contact={c} />
               </span>
               <span className="mt-1 block">{c.city}</span>
             </span>
@@ -158,10 +186,11 @@ export function CustomersList() {
   const url = useListUrl();
   const { text, setText, search, typing } = useUrlSearch(url);
   const filter = filterFromUrl(url.get("type"));
+  const sort = contactSortFromUrl(url.get("sort"));
   const page = url.page;
   const { data: paged, error, isError, isPending, isFetching, isPlaceholderData, refetch } = useQuery({
-    queryKey: [...keys.contactsPage(firmId ?? "", { q: search, type: filter, page }), "dues"],
-    queryFn: ({ signal }) => listContactsWithDues({ q: search, type: filter, page }, signal),
+    queryKey: [...keys.contactsPage(firmId ?? "", { q: search, type: filter, sort, page }), "dues"],
+    queryFn: ({ signal }) => listContactsWithDues({ q: search, type: filter, sort, page }, signal),
     enabled: Boolean(firmId),
     placeholderData: keepPreviousData,
   });
@@ -224,7 +253,7 @@ export function CustomersList() {
     <>
       <PageHeader
         title="Customers"
-        sub="Customers and suppliers, A to Z. Red: unpaid for over 60 days."
+        sub="Customers and suppliers. Red: unpaid for over 60 days."
         actions={
           <>
             <GuardedLink href="/customers/new?type=supplier" className={btnOutline}>
@@ -240,6 +269,7 @@ export function CustomersList() {
           <ListSearch value={text} onChange={setText} label="Search customers and suppliers" placeholder="Search name or city" />
         </div>
         <FilterTabs value={filter} onChange={(f) => url.set({ type: f === "all" ? null : f, page: null })} />
+        <SortBy value={sort} onChange={(s) => url.set({ sort: s === "name" ? null : s, page: null })} />
       </div>
       <p className="sr-only" role="status">
         {typing || (isFetching && isPlaceholderData) ? "Searching" : paged ? showingText(paged) : ""}

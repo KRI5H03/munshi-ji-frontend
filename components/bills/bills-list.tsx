@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
+import { PartyLink } from "@/components/customers/party-link";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
 import { CancelledLabel } from "@/components/ui/cancelled-label";
@@ -87,7 +88,7 @@ function BillsTable({ sales }: { sales: SaleRow[] }) {
               <td className="num px-4 py-1 whitespace-nowrap text-muted-foreground">{formatDate(s.date)}</td>
               <td className="px-4 py-1">
                 <span className="flex flex-wrap items-center gap-2">
-                  {s.billedToName}
+                  <PartyLink id={s.billedToContactId} name={s.billedToName} />
                   {s.status === "cancelled" && <CancelledLabel />}
                 </span>
               </td>
@@ -111,21 +112,21 @@ function BillCards({ sales }: { sales: SaleRow[] }) {
   return (
     <ul className="grid gap-3 sm:hidden">
       {sales.map((s) => (
-        <li key={s.id}>
-          <GuardedLink
-            href={`/bills/${s.id}`}
-            className="block rounded-xl border border-border bg-card p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <span className="flex items-baseline justify-between gap-3">
-              <span className="num text-lg font-bold">{s.invoiceNo}</span>
-              <Amount sale={s} className="text-lg" />
-            </span>
-            <span className="mt-1 block">{s.billedToName}</span>
-            <span className="mt-1 flex items-center justify-between gap-3">
-              <span className="num text-muted-foreground">{formatDate(s.date)}</span>
-              {s.status === "cancelled" && <CancelledLabel />}
-            </span>
-          </GuardedLink>
+        // The bill link covers the whole card; the name sits above it with its own link.
+        <li key={s.id} className="relative rounded-xl border border-border bg-card p-4 has-[a[data-card]:focus-visible]:ring-3 has-[a[data-card]:focus-visible]:ring-ring/50">
+          <span className="flex items-baseline justify-between gap-3">
+            <GuardedLink data-card href={`/bills/${s.id}`} className="num text-lg font-bold outline-none after:absolute after:inset-0">
+              {s.invoiceNo}
+            </GuardedLink>
+            <Amount sale={s} className="text-lg" />
+          </span>
+          <span className="mt-1 block">
+            <PartyLink id={s.billedToContactId} name={s.billedToName} className="relative z-10" />
+          </span>
+          <span className="mt-1 flex items-center justify-between gap-3">
+            <span className="num text-muted-foreground">{formatDate(s.date)}</span>
+            {s.status === "cancelled" && <CancelledLabel />}
+          </span>
         </li>
       ))}
     </ul>

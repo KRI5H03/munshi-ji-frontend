@@ -18,7 +18,7 @@ export function FormDialog({
   children,
 }: {
   open: boolean;
-  title: string;
+  title: React.ReactNode;
   description?: React.ReactNode;
   busy?: boolean;
   onClose: () => void;

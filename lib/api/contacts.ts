@@ -31,7 +31,6 @@ export type ContactBody = {
   gstin?: string;
   stateCode?: string;
   pan?: string;
-  aadhaar?: string;
   phone?: string;
 };
 
