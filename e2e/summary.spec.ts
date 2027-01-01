@@ -74,9 +74,11 @@ for (const i of runs) {
       await page.goto("/bills");
       await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Summary" }).click();
       const table = page.getByRole("table", { name: "Financial years" });
-      await expect(table.locator("tbody tr")).toHaveText([/^2026-276,690.00420.00690.0020.00$/, /^2025-261,050.000.0050.000.00$/]);
+      const year = (fy: string) => table.locator("tbody tr").filter({ hasText: fy });
+      await expect(year("2026-27")).toHaveText(/^2026-276,690.00420.00690.0020.00$/);
+      await expect(year("2025-26")).toHaveText(/^2025-261,050.000.0050.000.00$/);
       await expect(table.locator("tfoot tr")).toHaveText("All years7,740.00420.00740.0020.00");
-      await page.keyboard.press("ArrowDown");
+      await year("2026-27").focus();
       await page.keyboard.press("Enter");
       await page.waitForURL("**/summary/2026-27");
       await expect(page.getByRole("table", { name: "Month totals" })).toBeVisible();
@@ -349,6 +351,71 @@ for (const i of runs) {
       await expect(bills).toBeVisible();
       await page.emulateMedia({ media: "print" });
       await expect(bills).toBeVisible();
+    });
+
+    test("Back and Esc follow the trail to its start: bill, party, the same bill; also after a reload", { tag: ["@summary"] }, async ({ page }) => {
+      const { april, customer } = await firmWithBills(page, tag(`STR${i}`));
+      const month = "/summary/2026-27/2026-04";
+      const sheet = page.locator(".sheet").first();
+      const sales = page.getByRole("table", { name: "Sale bills" });
+      for (const how of ["Esc", "link"]) {
+        await page.goto(month);
+        await page.getByRole("link", { name: april.invoiceNo, exact: true }).click();
+        await expect(sheet).toBeVisible();
+        await page.getByRole("link", { name: customer.name }).first().click();
+        await expect(sales).toBeVisible();
+        await sales.getByRole("link", { name: april.invoiceNo, exact: true }).click();
+        await expect(sheet).toBeVisible();
+        await page.reload();
+        await expect(sheet).toBeVisible();
+        const seen: string[] = [];
+        for (let k = 0; k < 3; k++) {
+          const from = page.url();
+          if (how === "Esc") await page.keyboard.press("Escape");
+          else await page.getByRole("link", { name: /^Back to/ }).click();
+          await expect(page).not.toHaveURL(from);
+          seen.push(new URL(page.url()).pathname);
+          await expect(page.locator("main table").first()).toBeVisible();
+        }
+        expect(seen).toEqual([`/customers/${customer.id}`, `/bills/${april.id}`, month]);
+      }
+    });
+
+    test("Esc still works after clicking a party's own name, and from a half-edited item", { tag: ["@summary", "@items"] }, async ({ page }) => {
+      const { api, customer } = await firmWithBills(page, tag(`SES${i}`));
+      await page.goto("/customers?sort=bills");
+      await page.getByRole("link", { name: customer.name }).first().click();
+      await expect(page.getByRole("table", { name: "Sale bills" })).toBeVisible();
+      await page.keyboard.press("F6");
+      await page.getByRole("dialog").getByRole("link", { name: customer.name }).click();
+      await expect(page.getByRole("dialog")).toBeHidden();
+      await page.keyboard.press("Escape");
+      await expect(page).toHaveURL(/\/customers\?sort=bills$/);
+
+      for (let k = 0; k < 21; k++) await api.post("/items", { description: `ITEM ${k}`, hsnCode: "62114290", unit: "PCS" });
+      await page.goto("/items?page=2");
+      const row = page.locator("tr[data-row]").first();
+      for (const leave of [() => page.keyboard.press("Escape"), () => page.getByRole("link", { name: /^Back to/ }).click()]) {
+        await row.focus();
+        await page.keyboard.press("Enter");
+        const name = page.getByLabel("Item name");
+        await name.fill("CHANGED");
+        await name.blur();
+        await leave();
+        await page.getByRole("dialog").getByRole("button", { name: "Discard changes" }).click();
+        await expect(page).toHaveURL(/\/items\?page=2$/);
+        await expect(row).toBeVisible();
+      }
+    });
+
+    test("phone: only the tables scroll sideways, never the page", { tag: ["@summary"] }, async ({ page }) => {
+      await firmWithBills(page, tag(`SPN${i}`));
+      await page.setViewportSize({ width: 390, height: 800 });
+      for (const path of ["/summary", "/summary/2026-27", "/summary/2026-27?view=quarter", "/summary/2026-27?view=gst", "/summary/2026-27/2026-04"]) {
+        await page.goto(path);
+        await expect(page.locator("main table").first()).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390);
+      }
     });
   });
 }

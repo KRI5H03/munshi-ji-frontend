@@ -105,13 +105,11 @@ export function useConfirmLeave() {
   return useGuard().confirmLeave;
 }
 
-/** Whether a form on the page has unsaved changes, asked at the moment of a click. */
-export function useIsBlocked() {
-  return useGuard().isBlocked;
-}
-
-/** A Link that asks before leaving a form with unsaved changes. Use it for every link in the app shell and forms. */
-export function GuardedLink({ onNavigate, ...props }: React.ComponentProps<typeof Link>) {
+/**
+ * A Link that asks before leaving a form with unsaved changes. Use it for every link in the app shell and forms.
+ * `leave` may take the person somewhere better than `href` (Back: to the list they came from); it says if it did.
+ */
+export function GuardedLink({ onNavigate, leave, ...props }: React.ComponentProps<typeof Link> & { leave?: () => boolean }) {
   const router = useRouter();
   const { confirmLeave, isBlocked } = useGuard();
   const href = typeof props.href === "string" ? props.href : (props.href.pathname ?? "/");
@@ -119,11 +117,18 @@ export function GuardedLink({ onNavigate, ...props }: React.ComponentProps<typeo
   const handleNavigate = useCallback(
     (event: { preventDefault: () => void }) => {
       onNavigate?.(event);
-      if (!isBlocked()) return;
+      if (!isBlocked()) {
+        if (leave?.()) event.preventDefault();
+        return;
+      }
       event.preventDefault();
-      confirmLeave(() => (props.replace ? router.replace(href) : router.push(href)));
+      confirmLeave(() => {
+        if (leave?.()) return;
+        if (props.replace) router.replace(href);
+        else router.push(href);
+      });
     },
-    [onNavigate, isBlocked, confirmLeave, router, href, props.replace],
+    [onNavigate, leave, isBlocked, confirmLeave, router, href, props.replace],
   );
 
   return <Link {...props} onNavigate={handleNavigate} />;
