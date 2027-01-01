@@ -241,6 +241,11 @@ they are. (A field cannot be cleared back to empty yet.)
 Errors: as GET, plus `400 VALIDATION_FAILED`, `400 STATE_MISMATCH`,
 `400 INVALID_STATE`, `409 ALREADY_EXISTS`.
 
+`409 PARTY_TYPE_IN_USE`: the new type would hide a side that still has active
+bills, payments or an opening balance. Show `message` ("Can't change RAMU to
+Customer: it still has 2 purchase bills as a supplier, which would be hidden.
+Choose Both instead."). Cancelled bills and payments do not count.
+
 ### `DELETE /api/contacts/:id` — Firm
 Soft delete — old bills keep their copy of the details.
 
@@ -405,7 +410,8 @@ Light rows only, for the bill list:
 {
   "sales": [
     { "id": "uuid", "invoiceNo": "2/2026-27", "date": "2026-11-16",
-      "billedToName": "VISHAL GARMENTS", "grandTotal": 89300, "status": "active" }
+      "billedToContactId": "uuid", "billedToName": "VISHAL GARMENTS",
+      "grandTotal": 89300, "status": "active" }
   ]
 }
 ```

@@ -376,4 +376,5 @@ export type ContactUsage = {
   inUse: boolean;
 };
 
-export type ContactWithDues = Contact & { dues: Dues };
+/** billsThisMonth comes only when the list is sorted by it. */
+export type ContactWithDues = Contact & { dues: Dues; billsThisMonth?: number };

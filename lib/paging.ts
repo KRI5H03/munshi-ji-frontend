@@ -11,6 +11,18 @@ export type Sort = "newest" | "oldest";
 /** ?sort= from the URL: "oldest", else newest (the default, left out of the URL). */
 export const sortFromUrl = (raw: string | null): Sort => (raw === "oldest" ? "oldest" : "newest");
 
+/** Customers list: how the server sorts it. "name" is the default, left out of the URL. */
+export type ContactSort = "name" | "bills" | "owes_us" | "we_owe";
+
+export const CONTACT_SORTS: { value: ContactSort; label: string }[] = [
+  { value: "name", label: "Name, A to Z" },
+  { value: "bills", label: "Most bills this month" },
+  { value: "owes_us", label: "Owes us most" },
+  { value: "we_owe", label: "We owe most" },
+];
+
+export const contactSortFromUrl = (raw: string | null): ContactSort => CONTACT_SORTS.find((s) => s.value === raw)?.value ?? "name";
+
 /** Which page numbers to show: always the first and last, the current one and its neighbours; null = "…". */
 export function pageNumbers(page: number, pages: number): (number | null)[] {
   if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);

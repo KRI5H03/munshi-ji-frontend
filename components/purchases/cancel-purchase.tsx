@@ -54,6 +54,8 @@ export function CancelPurchaseButton({
             );
             void queryClient.invalidateQueries({ queryKey: keys.purchases(firmId) });
             void queryClient.invalidateQueries({ queryKey: keys.items(firmId) });
+            void queryClient.invalidateQueries({ queryKey: keys.accounts(firmId) });
+            void queryClient.invalidateQueries({ queryKey: keys.contacts(firmId) });
             toast.success(
               movesStock
                 ? `Purchase ${cancelled.supplierInvoiceNo} cancelled. Its item pieces are out of stock again.`

@@ -39,7 +39,7 @@ export const keys = {
   /** Every contact list (searches), but not single contacts: refresh these after a delete. */
   contactLists: (businessId: string) => ["firm", businessId, "contacts", "list"] as const,
   contactsSearch: (businessId: string, search: string) => ["firm", businessId, "contacts", "list", { search }] as const,
-  contactsPage: (businessId: string, q: { q: string; type: string; page: number }) =>
+  contactsPage: (businessId: string, q: { q: string; type: string; sort: string; page: number }) =>
     ["firm", businessId, "contacts", "list", "page", q] as const,
   contact: (businessId: string, id: string) => ["firm", businessId, "contacts", "one", id] as const,
   contactUsage: (businessId: string, id: string) => ["firm", businessId, "contacts", "one", id, "usage"] as const,
