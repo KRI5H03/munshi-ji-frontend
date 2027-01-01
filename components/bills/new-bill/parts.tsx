@@ -98,6 +98,12 @@ export function ChosenParty({
   );
 }
 
+/** "ram  traders" typed for RAM TRADERS is the same name. */
+export function sameText(a: string, b: string) {
+  const plain = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+  return plain(a) === plain(b);
+}
+
 export function newLineKey() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
@@ -163,6 +169,8 @@ export function ItemLines({
   lineGst,
   onRemove,
   onAdd,
+  onAddNew,
+  searchKey,
   addError,
   canPickOutOfStock,
   removeLabel,
@@ -178,6 +186,10 @@ export function ItemLines({
   lineGst: (index: number) => number | undefined;
   onRemove: (index: number) => void;
   onAdd: (item: Item) => void;
+  /** "Add <typed name>" was chosen: no item has this name. */
+  onAddNew: (name: string) => void;
+  /** Change it to empty the search box. */
+  searchKey: number;
   addError?: string;
   /** A purchase brings stock in, so an item with none left can still be picked. */
   canPickOutOfStock: boolean;
@@ -272,6 +284,7 @@ export function ItemLines({
       <div className="p-4">
         {fields.length < maxLines ? (
           <SearchSelect<Item>
+            key={searchKey}
             label={fields.length ? "Add another item" : "Add item"}
             placeholder="Search item by name or design no."
             enabled
@@ -282,7 +295,11 @@ export function ItemLines({
             isDisabled={canPickOutOfStock || !trackStock ? undefined : (i) => i.stockQty <= 0}
             renderOption={(i) => <ItemOption item={i} />}
             onSelect={onAdd}
-            emptyText={(s) => (s ? `No item matches “${s}”` : "No items yet. Add one under Items.")}
+            emptyText={(s) => (s ? `No item matches “${s}”` : "No items yet. Type a name to add one.")}
+            add={{
+              isSame: (i, text) => sameText(i.description, text) || sameText(i.designNo ?? "", text),
+              onAdd: onAddNew,
+            }}
             error={addError}
             inputClassName="border-dashed"
             id={ADD_ITEM_ID}

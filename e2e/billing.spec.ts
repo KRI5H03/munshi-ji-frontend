@@ -233,5 +233,46 @@ for (const i of runs) {
       // 3 x 500 - 10% = 1,350; + 5% = 1,417.50, rounded to 1,418.
       expect((await saveBill(page)).grandTotal).toBe(141_800);
     });
+
+    test("item not found: Add <name> opens the item form; the item lands on the bill, cursor in pieces", { tag: ["@billing", "@items"] }, async ({ page }) => {
+      const { t, api, customer, item } = await firm(page, `NWI${i}`);
+      await page.goto("/bills/new");
+      await fill(page, customer.name, item.designNo);
+      const box = page.getByRole("combobox", { name: "Add another item" });
+      // A design number that exists is not a new item.
+      await box.fill(item.designNo.toLowerCase());
+      await expect(page.getByRole("option")).toHaveCount(1);
+
+      const name = `${t} SHERWANI`;
+      await box.fill(name);
+      await page.keyboard.press("Enter");
+      const popup = page.getByRole("dialog", { name: "Add item" });
+      await expect(popup.getByLabel("Item name")).toHaveValue(name);
+      await page.keyboard.press("Escape");
+      await expect(popup).toHaveCount(0);
+      await expect(box).toBeFocused();
+      await expect(box).toHaveValue(name);
+
+      await page.keyboard.press("ArrowDown"); // opens the list again
+      await page.keyboard.press("Enter");
+      await expect(popup.getByLabel("Design no. (optional)")).toBeFocused();
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("62114290");
+      await page.keyboard.press("Enter"); // unit
+      await page.keyboard.press("Enter"); // opening stock
+      await page.keyboard.type("20");
+      await page.keyboard.press("Enter"); // the save button
+      await page.keyboard.press("Enter");
+      await expect(popup).toHaveCount(0);
+      await expect(pieces(page, 2)).toBeFocused();
+      await expect(box).toHaveValue("");
+      await page.keyboard.type("4");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("250");
+      await expect(pieces(page, 1)).toHaveValue("2");
+      // 2 x 1,000 + 4 x 250 = 3,000; + 5% = 3,150.
+      expect((await saveBill(page)).grandTotal).toBe(315_000);
+      expect(await billCount(api)).toBe(1);
+    });
   });
 }

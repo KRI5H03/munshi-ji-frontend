@@ -13,10 +13,12 @@ import {
   ItemLines,
   moveToNextField,
   newLineKey,
+  sameText,
   useSaveShortcut,
 } from "@/components/bills/new-bill/parts";
 import { TotalsPanel } from "@/components/bills/new-bill/totals-panel";
 import { CustomerForm } from "@/components/customers/customer-form";
+import { ItemForm } from "@/components/items/item-form";
 import { useUnsavedChanges } from "@/components/shell/navigation-guard";
 import { FormDialog, POPUP_SAVE_KEY } from "@/components/ui/form-dialog";
 import { Card, Field } from "@/components/ui/kit";
@@ -44,12 +46,6 @@ import { newUuid } from "@/lib/uuid";
 
 /** After React has drawn the change (and closed a popup). */
 const focusLater = (id: string) => window.setTimeout(() => document.getElementById(id)?.focus(), 0);
-
-/** "ram  traders" typed for RAM TRADERS is the same name. */
-const sameText = (a: string, b: string) => {
-  const plain = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
-  return plain(a) === plain(b);
-};
 
 /** A popup over the bill with an existing form in it. Esc closes only the popup; while it saves it stays open. */
 function AddDialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
@@ -84,6 +80,8 @@ export function NewBillForm({
   const customerSearchRef = useRef<HTMLInputElement>(null);
   const shippingRef = useRef<HTMLDetailsElement>(null);
   const [popup, setPopup] = useState<{ add: "customer" | "item"; name: string } | null>(null);
+  // Goes up with each item made here: a fresh search box, without the name typed for it.
+  const [newItems, setNewItems] = useState(0);
   const [serverError, setServerError] = useState<string | null>(null);
   // Set at once, before any redraw: a second key press in the same moment finds it taken.
   const saving = useRef(false);
@@ -208,190 +206,214 @@ export function NewBillForm({
 
   return (
     <>
-    <form
-      ref={formRef}
-      noValidate
-      onKeyDown={(event) => moveToNextField(event, { stopAtButton: true })}
-      onSubmit={submit}
-      className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]"
-    >
-      <div className="grid min-w-0 gap-6">
-        <Card className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_14rem]">
-          <div className="min-w-0">
-            {values.billedTo ? (
-              <>
-                <p className="mb-2 font-medium">Customer</p>
-                <ChosenParty
-                  contact={values.billedTo}
-                  firm={firm}
-                  showTaxNote
-                  changeLabel="Change"
-                  onChange={() => {
-                    setValue("billedTo", null, { shouldDirty: true });
-                    window.setTimeout(() => customerSearchRef.current?.focus(), 0);
-                  }}
-                />
-              </>
-            ) : (
-              <SearchSelect<Contact>
-                id={CUSTOMER_SEARCH_ID}
-                label="Customer"
-                placeholder="Search customer name or city"
-                inputRef={customerSearchRef}
-                enabled
-                queryKey={(s) => keys.customersSearch(firmId, s)}
-                fetch={listCustomers}
-                filter={canBeBilled}
-                getKey={(c) => c.id}
-                getText={(c) => `${c.name}, ${c.city}`}
-                renderOption={(c) => <ContactOption contact={c} />}
-                onSelect={chooseCustomer}
-                emptyText={(s) => (s ? `No customer matches “${s}”` : "No customers yet. Type a name to add one.")}
-                add={{
-                  isSame: (c, text) => sameText(c.name, text),
-                  onAdd: (name) => setPopup({ add: "customer", name }),
-                }}
-                error={errors.billedTo?.message}
-              />
-            )}
-          </div>
-          <Field label="Bill date" type="date" error={errors.date?.message} {...register("date")} />
-        </Card>
-
-        <ItemLines
-          firmId={firmId}
-          fields={lines.fields}
-          lines={values.lines}
-          maxLines={MAX_LINES}
-          registerLine={(index, field) => register(`lines.${index}.${field}`)}
-          lineErrors={(index) => ({
-            qty: errors.lines?.[index]?.qty?.message ?? liveStock.get(index),
-            rate: errors.lines?.[index]?.rate?.message,
-          })}
-          lineGst={(index) => lineRate.get(index)}
-          onRemove={(index) => lines.remove(index)}
-          onAdd={addItem}
-          addError={errors.lines?.message ?? errors.lines?.root?.message}
-          canPickOutOfStock={false}
-          removeLabel={(item) => `Remove ${item.description} from the bill`}
-        />
-
-        <Card>
-          <h2 className="text-xl font-bold">Discount</h2>
-          <div className="mt-4 grid gap-5 sm:grid-cols-2">
-            <Field
-              label="Discount 1 (%)"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="e.g. 10"
-              inputClassName="num"
-              error={errors.discounts?.[0]?.message ?? discountProblem(values.discounts[0]) ?? undefined}
-              {...register("discounts.0")}
-            />
-            <Field
-              label="Discount 2 (%)"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="e.g. 4.762"
-              inputClassName="num"
-              hint="Optional. Taken off after discount 1."
-              error={errors.discounts?.[1]?.message ?? discountProblem(values.discounts[1]) ?? undefined}
-              {...register("discounts.1")}
-            />
-          </div>
-        </Card>
-
-        <Card className="p-0 sm:p-0">
-          <details ref={shippingRef}>
-            <summary className="flex min-h-14 cursor-pointer items-center px-5 text-lg font-semibold sm:px-6">
-              Shipping and transport (optional)
-            </summary>
-            <div className="grid gap-5 border-t border-border p-5 sm:grid-cols-2 sm:p-6">
-              <div className="sm:col-span-2">
-                {values.shippedTo ? (
-                  <>
-                    <p className="mb-2 font-medium">Ship to</p>
-                    <ChosenParty
-                      contact={values.shippedTo}
-                      firm={firm}
-                      changeLabel="Remove"
-                      onChange={() => setValue("shippedTo", null, { shouldDirty: true })}
-                    />
-                  </>
-                ) : (
-                  <SearchSelect<Contact>
-                    label="Ship to"
-                    placeholder="Search party name or city"
-                    hint="Leave empty when goods go to the customer."
-                    enabled
-                    queryKey={(s) => keys.contactsSearch(firmId, s)}
-                    fetch={listContacts}
-                    getKey={(c) => c.id}
-                    getText={(c) => `${c.name}, ${c.city}`}
-                    renderOption={(c) => <ContactOption contact={c} />}
-                    onSelect={(c) => setValue("shippedTo", c, { shouldDirty: true })}
-                    emptyText={(s) => (s ? `No party matches “${s}”` : "No parties yet.")}
-                    error={errors.shippedTo?.message}
-                  />
-                )}
-              </div>
-              <Field label="Transport" autoComplete="off" error={errors.transport?.message} {...register("transport")} />
-              <Field label="GR/RR no." autoComplete="off" error={errors.grRrNo?.message} {...register("grRrNo")} />
-              <Field
-                label="Vehicle no."
-                autoComplete="off"
-                inputClassName="uppercase"
-                error={errors.vehicleNo?.message}
-                {...register("vehicleNo")}
-              />
-              <Field label="Station" autoComplete="off" error={errors.station?.message} {...register("station")} />
-            </div>
-          </details>
-        </Card>
-      </div>
-
-      <TotalsPanel
-        preview={preview}
-        interState={interState}
-        hasLines={lines.fields.length > 0}
-        dateHasNoRule={dateHasNoRule}
-        incompleteLines={lines.fields.length - completeLines}
-        saving={save.isPending}
-        shortcut={isMac ? "⌘S" : "Ctrl+S"}
-        printShortcut={isMac ? "⌘P" : "Ctrl+P"}
-        error={
-          serverError && (
-            <p
-              role="alert"
-              className="mt-4 flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 font-medium text-destructive"
-            >
-              <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
-              {serverError}
-            </p>
-          )
-        }
-      />
-    </form>
-    {/* Outside the bill's <form>: keys pressed in the popup must not reach the bill. */}
-    {popup?.add === "customer" && (
-      <AddDialog
-        title="Add customer"
-        onClose={() => {
-          setPopup(null);
-          focusLater(CUSTOMER_SEARCH_ID);
-        }}
+      <form
+        ref={formRef}
+        noValidate
+        onKeyDown={(event) => moveToNextField(event, { stopAtButton: true })}
+        onSubmit={submit}
+        className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]"
       >
-        <CustomerForm
-          firmId={firmId}
-          startName={popup.name}
-          onFinished={() => {}}
-          onSaved={(contact) => {
-            setPopup(null);
-            chooseCustomer(contact);
-          }}
+        <div className="grid min-w-0 gap-6">
+          <Card className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_14rem]">
+            <div className="min-w-0">
+              {values.billedTo ? (
+                <>
+                  <p className="mb-2 font-medium">Customer</p>
+                  <ChosenParty
+                    contact={values.billedTo}
+                    firm={firm}
+                    showTaxNote
+                    changeLabel="Change"
+                    onChange={() => {
+                      setValue("billedTo", null, { shouldDirty: true });
+                      window.setTimeout(() => customerSearchRef.current?.focus(), 0);
+                    }}
+                  />
+                </>
+              ) : (
+                <SearchSelect<Contact>
+                  id={CUSTOMER_SEARCH_ID}
+                  label="Customer"
+                  placeholder="Search customer name or city"
+                  inputRef={customerSearchRef}
+                  enabled
+                  queryKey={(s) => keys.customersSearch(firmId, s)}
+                  fetch={listCustomers}
+                  filter={canBeBilled}
+                  getKey={(c) => c.id}
+                  getText={(c) => `${c.name}, ${c.city}`}
+                  renderOption={(c) => <ContactOption contact={c} />}
+                  onSelect={chooseCustomer}
+                  emptyText={(s) => (s ? `No customer matches “${s}”` : "No customers yet. Type a name to add one.")}
+                  add={{
+                    isSame: (c, text) => sameText(c.name, text),
+                    onAdd: (name) => setPopup({ add: "customer", name }),
+                  }}
+                  error={errors.billedTo?.message}
+                />
+              )}
+            </div>
+            <Field label="Bill date" type="date" error={errors.date?.message} {...register("date")} />
+          </Card>
+
+          <ItemLines
+            firmId={firmId}
+            fields={lines.fields}
+            lines={values.lines}
+            maxLines={MAX_LINES}
+            registerLine={(index, field) => register(`lines.${index}.${field}`)}
+            lineErrors={(index) => ({
+              qty: errors.lines?.[index]?.qty?.message ?? liveStock.get(index),
+              rate: errors.lines?.[index]?.rate?.message,
+            })}
+            lineGst={(index) => lineRate.get(index)}
+            onRemove={(index) => lines.remove(index)}
+            onAdd={addItem}
+            onAddNew={(name) => setPopup({ add: "item", name })}
+            searchKey={newItems}
+            addError={errors.lines?.message ?? errors.lines?.root?.message}
+            canPickOutOfStock={false}
+            removeLabel={(item) => `Remove ${item.description} from the bill`}
+          />
+
+          <Card>
+            <h2 className="text-xl font-bold">Discount</h2>
+            <div className="mt-4 grid gap-5 sm:grid-cols-2">
+              <Field
+                label="Discount 1 (%)"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="e.g. 10"
+                inputClassName="num"
+                error={errors.discounts?.[0]?.message ?? discountProblem(values.discounts[0]) ?? undefined}
+                {...register("discounts.0")}
+              />
+              <Field
+                label="Discount 2 (%)"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="e.g. 4.762"
+                inputClassName="num"
+                hint="Optional. Taken off after discount 1."
+                error={errors.discounts?.[1]?.message ?? discountProblem(values.discounts[1]) ?? undefined}
+                {...register("discounts.1")}
+              />
+            </div>
+          </Card>
+
+          <Card className="p-0 sm:p-0">
+            <details ref={shippingRef}>
+              <summary className="flex min-h-14 cursor-pointer items-center px-5 text-lg font-semibold sm:px-6">
+                Shipping and transport (optional)
+              </summary>
+              <div className="grid gap-5 border-t border-border p-5 sm:grid-cols-2 sm:p-6">
+                <div className="sm:col-span-2">
+                  {values.shippedTo ? (
+                    <>
+                      <p className="mb-2 font-medium">Ship to</p>
+                      <ChosenParty
+                        contact={values.shippedTo}
+                        firm={firm}
+                        changeLabel="Remove"
+                        onChange={() => setValue("shippedTo", null, { shouldDirty: true })}
+                      />
+                    </>
+                  ) : (
+                    <SearchSelect<Contact>
+                      label="Ship to"
+                      placeholder="Search party name or city"
+                      hint="Leave empty when goods go to the customer."
+                      enabled
+                      queryKey={(s) => keys.contactsSearch(firmId, s)}
+                      fetch={listContacts}
+                      getKey={(c) => c.id}
+                      getText={(c) => `${c.name}, ${c.city}`}
+                      renderOption={(c) => <ContactOption contact={c} />}
+                      onSelect={(c) => setValue("shippedTo", c, { shouldDirty: true })}
+                      emptyText={(s) => (s ? `No party matches “${s}”` : "No parties yet.")}
+                      error={errors.shippedTo?.message}
+                    />
+                  )}
+                </div>
+                <Field label="Transport" autoComplete="off" error={errors.transport?.message} {...register("transport")} />
+                <Field label="GR/RR no." autoComplete="off" error={errors.grRrNo?.message} {...register("grRrNo")} />
+                <Field
+                  label="Vehicle no."
+                  autoComplete="off"
+                  inputClassName="uppercase"
+                  error={errors.vehicleNo?.message}
+                  {...register("vehicleNo")}
+                />
+                <Field label="Station" autoComplete="off" error={errors.station?.message} {...register("station")} />
+              </div>
+            </details>
+          </Card>
+        </div>
+
+        <TotalsPanel
+          preview={preview}
+          interState={interState}
+          hasLines={lines.fields.length > 0}
+          dateHasNoRule={dateHasNoRule}
+          incompleteLines={lines.fields.length - completeLines}
+          saving={save.isPending}
+          shortcut={isMac ? "⌘S" : "Ctrl+S"}
+          printShortcut={isMac ? "⌘P" : "Ctrl+P"}
+          error={
+            serverError && (
+              <p
+                role="alert"
+                className="mt-4 flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 font-medium text-destructive"
+              >
+                <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
+                {serverError}
+              </p>
+            )
+          }
         />
-      </AddDialog>
-    )}
+      </form>
+      {/* Outside the bill's <form>: keys pressed in the popup must not reach the bill. */}
+      {popup?.add === "customer" && (
+        <AddDialog
+          title="Add customer"
+          onClose={() => {
+            setPopup(null);
+            focusLater(CUSTOMER_SEARCH_ID);
+          }}
+        >
+          <CustomerForm
+            firmId={firmId}
+            startName={popup.name}
+            onFinished={() => {}}
+            onSaved={(contact) => {
+              setPopup(null);
+              chooseCustomer(contact);
+            }}
+          />
+        </AddDialog>
+      )}
+      {popup?.add === "item" && (
+        <AddDialog
+          title="Add item"
+          onClose={() => {
+            setPopup(null);
+            focusLater(ADD_ITEM_ID);
+          }}
+        >
+          <ItemForm
+            firmId={firmId}
+            startName={popup.name}
+            onFinished={() => {}}
+            onSaved={(item) => {
+              setPopup(null);
+              setNewItems((n) => n + 1);
+              const line = lines.fields.length;
+              addItem(item);
+              window.setTimeout(() => form.setFocus(`lines.${line}.qty`), 0);
+            }}
+          />
+        </AddDialog>
+      )}
     </>
   );
 }

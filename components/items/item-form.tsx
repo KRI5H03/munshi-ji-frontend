@@ -9,7 +9,9 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { AdjustStockButton } from "@/components/items/adjust-stock";
 import { StockText } from "@/components/items/stock-badge";
+import { moveToNextField } from "@/components/bills/new-bill/parts";
 import { useUnsavedChanges } from "@/components/shell/navigation-guard";
+import { POPUP_SAVE_KEY } from "@/components/ui/form-dialog";
 import { Card, Field, btnPrimary } from "@/components/ui/kit";
 import { useTrackStock } from "@/hooks/use-track-stock";
 import { errorMessage, isApiError } from "@/lib/api/client";
@@ -36,12 +38,18 @@ import { cn } from "@/lib/utils";
 export function ItemForm({
   firmId,
   saved,
+  startName = "",
   onFinished,
+  onSaved,
   footer,
 }: {
   firmId: string;
   saved?: Item;
+  /** Item name filled in at the start on Add. */
+  startName?: string;
   onFinished: () => void;
+  /** In a popup: gets the saved item, and the page stays where it is. */
+  onSaved?: (item: Item) => void;
   footer?: React.ReactNode;
 }) {
   const router = useRouter();
@@ -50,12 +58,13 @@ export function ItemForm({
   const [serverError, setServerError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  const form = useForm<ItemFormValues>({ resolver: zodResolver(itemSchema), defaultValues: itemDefaults(saved) });
+  const form = useForm<ItemFormValues>({ resolver: zodResolver(itemSchema), defaultValues: { ...itemDefaults(saved), ...(startName && { description: startName }) } });
   const { register, setError, formState } = form;
   const { errors, isDirty } = formState;
   useUnsavedChanges(isDirty && !done, onFinished);
 
   const save = useMutation({
+    mutationKey: POPUP_SAVE_KEY,
     mutationFn: (values: ItemFormValues) => {
       const body = toItemBody(values);
       if (!saved) return createItem({ ...body, openingStock: trackStock ? openingStock(values) : 0 });
@@ -68,7 +77,8 @@ export function ItemForm({
       void queryClient.invalidateQueries({ queryKey: keys.itemLists(firmId) });
       queryClient.setQueryData(keys.item(firmId, item.id), item);
       toast.success("Saved");
-      router.push("/items");
+      if (onSaved) onSaved(item);
+      else router.push("/items");
     },
     onError: (error, values) => {
       if (applyFieldErrors(error, setError, ITEM_FIELDS)) return;
@@ -94,6 +104,7 @@ export function ItemForm({
   return (
     <form
       noValidate
+      onKeyDown={onSaved && moveToNextField}
       onSubmit={form.handleSubmit(
         (values) => {
           setServerError(null);
@@ -107,7 +118,7 @@ export function ItemForm({
         <Field
           label="Item name"
           autoComplete="off"
-          autoFocus={!saved}
+          autoFocus={!saved && !onSaved}
           placeholder="e.g. KURTA PAJAMA"
           className="sm:col-span-2"
           hint="Printed on the bill as the description of goods."
@@ -117,6 +128,7 @@ export function ItemForm({
         <Field
           label="Design no. (optional)"
           autoComplete="off"
+          data-autofocus={onSaved ? "" : undefined}
           spellCheck={false}
           placeholder="e.g. BC-101"
           inputClassName="num"
