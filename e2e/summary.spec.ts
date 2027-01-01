@@ -1,4 +1,5 @@
 // The Summary pages: opening GST credit, years, months, one month's bills, GST to pay, Print and Excel.
+import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { makeContact, ownFirm, tag, type Api } from "./api";
@@ -217,6 +218,71 @@ for (const i of runs) {
       await page.keyboard.press("ArrowDown");
       await page.keyboard.press("Enter");
       await page.waitForURL("**/summary/2026-27/2026-04");
+    });
+
+    test("Excel for the CA: every bill of the month, and totals that match the screen", { tag: GST }, async ({ page }) => {
+      const t = tag(`SXL${i}`);
+      const { sell } = await firmWithBills(page, t);
+      for (let k = 0; k < 22; k++) await sell("2026-04-20", 100 + k); // more than one page
+      await page.goto("/summary/2026-27/2026-04");
+      await expect(page.getByTestId("showing")).toHaveText("Showing 1–20 of 25");
+      const onScreen = await page.getByRole("table", { name: "Sales by GST rate" }).locator("tfoot td").allTextContents();
+      const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Excel" }).click()]);
+      expect(file.suggestedFilename()).toBe(`Summary ${t} FIRM April 2026.xlsx`);
+      const path = await file.path();
+      const sheet = (n: number) => execFileSync("unzip", ["-p", path, `xl/worksheets/sheet${n}.xml`]).toString();
+      const names = execFileSync("unzip", ["-p", path, "xl/workbook.xml"]).toString();
+      for (const name of ["Sales register", "Purchase register", "HSN summary", "GST summary"]) expect(names).toContain(`name="${name}"`);
+      expect(sheet(1).match(/<t xml:space="preserve">\d+\/2026-27<\/t>/g)).toHaveLength(24); // 2 + 22 sales
+      // The last row's numbers, in paise: taxable, CGST, SGST, IGST, round off, total.
+      const last = [...sheet(1).split("<row ").at(-1)!.matchAll(/<v>([^<]+)<\/v>/g)].map((m) => Math.round(Number(m[1]) * 100));
+      const screen = onScreen.slice(1).map((x) => Number(x.replace(/[,.]/g, "")));
+      expect([...last.slice(0, 4), last[5]]).toEqual(screen);
+      expect(sheet(3)).toContain("62114290");
+      expect(sheet(4)).toContain("Estimate. Your CA confirms the final amount.");
+
+      await page.goto("/summary/2026-27");
+      const [year] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Excel, full year" }).click()]);
+      expect(year.suggestedFilename()).toBe(`Summary ${t} FIRM Full year 2026-27.xlsx`);
+    });
+
+    test("Print: every view has the firm on top; a month prints all its bills; a bill opened from here still prints 3 pages", { tag: ["@summary"] }, async ({ page }) => {
+      const t = tag(`SPR${i}`);
+      const { sell } = await firmWithBills(page, t);
+      for (let k = 0; k < 42; k++) await sell("2026-04-20", 100 + k);
+      await page.addInitScript(() => {
+        window.print = () => document.body.setAttribute("data-printed", String(Number(document.body.getAttribute("data-printed") ?? 0) + 1));
+      });
+      const pages = async () => (await page.pdf({ preferCSSPageSize: true })).toString("latin1").match(/\/Type\s*\/Page\b/g)!.length;
+      for (const [path, title] of [
+        ["/summary", "Summary of all years"],
+        ["/summary/2026-27", "Summary 2026-27, by month"],
+        ["/summary/2026-27?view=quarter", "Summary 2026-27, by quarter"],
+        ["/summary/2026-27?view=year", "Summary 2026-27"],
+        ["/summary/2026-27?view=gst", "Summary 2026-27, GST to pay"],
+      ]) {
+        await page.goto(path!);
+        await page.getByRole("button", { name: "Print", exact: true }).click();
+        await expect(page.locator("body[data-printed='1']")).toHaveCount(1);
+        await page.emulateMedia({ media: "print" });
+        await expect(page.locator(".print-area").getByText(title!, { exact: true })).toBeVisible();
+        await expect(page.locator(".print-area").getByText(`${t} FIRM`)).toBeVisible();
+        await expect(page.getByRole("button", { name: "Print", exact: true })).toBeHidden();
+        await page.emulateMedia({ media: null });
+      }
+
+      await page.goto("/summary/2026-27/2026-04?type=purchases&sort=oldest");
+      const rows = page.getByRole("table", { name: "Bills" }).locator("tbody tr");
+      await expect(rows).toHaveCount(1);
+      await page.getByRole("button", { name: "Print", exact: true }).click();
+      await expect(rows).toHaveCount(45); // 44 sales and 1 purchase
+      expect(await pages()).toBe(2);
+      await expect(rows).toHaveCount(1); // after printing, the screen is as it was
+
+      await page.getByRole("radio", { name: "All bills" }).click();
+      await page.getByRole("link", { name: "1/2026-27", exact: true }).click();
+      await expect(page.locator(".sheet")).toHaveCount(3);
+      expect(await pages()).toBe(3);
     });
   });
 }

@@ -89,7 +89,7 @@ export function GstToPay({ data }: { data: YearSummary }) {
         </Card>
       )}
       <p className="font-semibold">{GST_NOTE}</p>
-      <p className="text-muted-foreground">
+      <p className="no-print text-muted-foreground">
         “Credit used” is beside the tax it paid: IGST credit can pay CGST and SGST too. Over the three together, carried in + on purchases − used = carried forward.
       </p>
     </div>

@@ -43,7 +43,7 @@ export const periodHref = (fy: string, period: string) => `/summary/${fy}/${peri
 /** Where "Back" on a period goes: the year, in the view that lists it. */
 export const backFromPeriod = (fy: string, period: string) => (period === "year" ? `${yearHref(fy)}?view=year` : isQuarter(period) ? `${yearHref(fy)}?view=quarter` : yearHref(fy));
 
-/** Round numbers for the side of the chart, from 0 to at or above `max`: 4,30,000 -> 0, 1 L ... 5 L (in paise). */
+/** Round numbers for the side of the chart, from 0 to at or above `max`: ₹4,30,000 -> ₹0, ₹2 L, ₹4 L, ₹6 L (in paise). */
 export function chartTicks(max: number): number[] {
   const rupees = Math.max(max / 100, 1);
   const rough = rupees / 4;

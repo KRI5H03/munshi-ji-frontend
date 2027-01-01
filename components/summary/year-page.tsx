@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { SalesPurchasesChart } from "@/components/summary/bar-chart";
 import { OwnerOnly, PrintButton, SummaryPlaceholder, SummaryPrintHeader, tdNum, th, thNum } from "@/components/summary/common";
+import { ExcelButton } from "@/components/summary/excel-button";
 import { GstToPay } from "@/components/summary/gst-to-pay";
 import { BackLink } from "@/components/shell/back-link";
 import { GuardedLink } from "@/components/shell/navigation-guard";
@@ -104,7 +105,17 @@ function Year({ firmId, fy }: { firmId: string; fy: string }) {
   return (
     <>
       <div className="no-print">
-        <PageHeader back={back} title={`Summary ${fy}`} sub={note} actions={<PrintButton onClick={() => window.print()} />} />
+        <PageHeader
+          back={back}
+          title={`Summary ${fy}`}
+          sub={note}
+          actions={
+            <>
+              <PrintButton onClick={() => window.print()} />
+              <ExcelButton firmId={firmId} fy={fy} period="year" label="Excel, full year" />
+            </>
+          }
+        />
         <div className="mb-4">
           <Switch label="Show by" options={VIEWS} value={view} onChange={(v) => url.set({ view: v === "month" ? null : v })} />
         </div>

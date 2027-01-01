@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { PartyLink } from "@/components/customers/party-link";
 import { OwnerOnly, PrintButton, SummaryPlaceholder, SummaryPrintHeader, tdNum, th, thNum, usePrint } from "@/components/summary/common";
+import { ExcelButton } from "@/components/summary/excel-button";
 import { BackLink } from "@/components/shell/back-link";
 import { GuardedLink } from "@/components/shell/navigation-guard";
 import { Card, PageHeader, tableCls } from "@/components/ui/kit";
@@ -162,7 +163,17 @@ function Period({ firmId, fy, period }: { firmId: string; fy: string; period: st
   return (
     <>
       <div className="no-print">
-        <PageHeader back={back} title={title} sub={dates} actions={<PrintButton onClick={printing.print} preparing={printing.preparing} />} />
+        <PageHeader
+          back={back}
+          title={title}
+          sub={dates}
+          actions={
+            <>
+              <PrintButton onClick={printing.print} preparing={printing.preparing} />
+              <ExcelButton firmId={firmId} fy={fy} period={period} />
+            </>
+          }
+        />
       </div>
       <div className="print-area grid gap-4">
         <SummaryPrintHeader firmId={firmId} title={`Summary of ${title}`} note={dates} />

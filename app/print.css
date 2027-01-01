@@ -129,6 +129,13 @@
     border-radius: 0 !important;
     padding: 0 !important;
   }
+  /* A busy month has hundreds of bills: slim rows, about half the paper. */
+  .print-flat .statement {
+    line-height: 1.25;
+  }
+  .print-flat .statement :is(td, th) {
+    padding-block: 0.6mm;
+  }
   .print-area * {
     color: #000 !important;
   }
