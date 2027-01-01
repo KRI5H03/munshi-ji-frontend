@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronsUpDown, LogOut, Menu, Plus } from "lucide-react";
+import { ChevronsUpDown, KeyRound, LogOut, Menu, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { btnPrimary } from "@/components/ui/kit";
 import { PHONE_BAR_SLOTS, SECTIONS, sectionFor } from "@/components/shell/nav";
@@ -74,6 +74,14 @@ function PhoneBar({ pathname, onLogout }: { pathname: string | null; onLogout: (
               {label}
             </GuardedLink>
           ))}
+          <GuardedLink
+            href="/password"
+            onClick={() => setMoreOpen(false)}
+            className="flex h-12 items-center gap-3 rounded-lg px-4 text-lg font-medium hover:bg-muted"
+          >
+            <KeyRound className="size-5" aria-hidden />
+            Change password
+          </GuardedLink>
           <button
             type="button"
             onClick={onLogout}
@@ -168,10 +176,21 @@ function SidebarNav({ pathname, onLogout }: { pathname: string | null; onLogout:
           </GuardedLink>
         ))}
       </nav>
+      <GuardedLink
+        href="/password"
+        aria-current={pathname === "/password" ? "page" : undefined}
+        className={cn(
+          "mt-auto flex h-12 shrink-0 items-center gap-3 rounded-lg px-4 text-lg font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
+          pathname === "/password" && "bg-accent font-semibold text-accent-foreground hover:bg-accent",
+        )}
+      >
+        <KeyRound className="size-5" aria-hidden />
+        Change password
+      </GuardedLink>
       <button
         type="button"
         onClick={onLogout}
-        className="mt-auto flex h-12 shrink-0 items-center gap-3 rounded-lg px-4 text-lg font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+        className="flex h-12 shrink-0 items-center gap-3 rounded-lg px-4 text-lg font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
       >
         <LogOut className="size-5" aria-hidden />
         Log out
