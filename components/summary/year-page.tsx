@@ -35,7 +35,7 @@ function FiguresTable({ data, view }: { data: YearSummary; view: Exclude<Summary
         : [{ ...total, period: "year" }];
   const head = { month: "Month", quarter: "Quarter", year: "Year" }[view];
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       {view !== "year" && (
         <Card className="print-flat">
           <SalesPurchasesChart

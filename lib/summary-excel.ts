@@ -105,6 +105,8 @@ function gstSheet(firm: Business, x: SummaryExport): Sheet {
         [bold(formatMonth(m.month)), ...GST_COLUMNS.map((c) => boldMoney(gstTotal(m[c.key])))],
         ...TAXES.map(([k, label]): Cell[] => [label, ...GST_COLUMNS.map((c) => money(m[c.key][k]))]),
       ]),
+      // As on the screen: the credit carried in and forward are balances, so they have no total.
+      ...(x.gst.length > 1 ? [[bold("Total"), ...GST_COLUMNS.map((c): Cell => (c.adds ? boldMoney(sum(x.gst, (m) => gstTotal(m[c.key]))) : null))]] : []),
       ...(x.gst.length === 0 ? [["Nothing to count for these dates."]] : []),
       [GST_NOTE],
     ],

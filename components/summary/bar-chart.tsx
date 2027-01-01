@@ -57,7 +57,7 @@ export function SalesPurchasesChart({ bars }: { bars: Bar[] }) {
           </div>
         </div>
         <span />
-        <div className="flex pt-1.5 text-sm text-muted-foreground">
+        <div className="flex pt-1.5 text-[11px] sm:text-sm text-muted-foreground">
           {bars.map((b) => (
             <span key={b.title} className="min-w-0 flex-1 text-center">
               {b.label}

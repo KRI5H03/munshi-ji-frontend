@@ -35,7 +35,7 @@ export function GstToPay({ data }: { data: YearSummary }) {
   const first = "px-3 py-1 whitespace-nowrap";
   const sum = (pick: (r: GstRow) => Gst) => formatPaise(rows.reduce((s, r) => s + gstTotal(pick(r)), 0));
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <StartText gst={data.gst} />
       {rows.length === 0 ? (
         <p className="text-muted-foreground">Nothing to count in this year.</p>

@@ -175,7 +175,7 @@ function Period({ firmId, fy, period }: { firmId: string; fy: string; period: st
           }
         />
       </div>
-      <div className="print-area grid gap-4">
+      <div className="print-area grid grid-cols-1 gap-4">
         <SummaryPrintHeader firmId={firmId} title={`Summary of ${title}`} note={dates} />
         <RateTable title="Sales" side={data.sales} />
         <RateTable title="Purchases" side={data.purchases} />
