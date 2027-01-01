@@ -192,6 +192,7 @@ export type SaleRow = {
   id: string;
   invoiceNo: string;
   date: string;
+  billedToContactId: string;
   billedToName: string;
   grandTotal: number;
   status: InvoiceStatus;
@@ -211,9 +212,12 @@ export type PurchaseRow = {
   id: string;
   supplierInvoiceNo: string;
   date: string;
+  billedToContactId: string;
   billedToName: string;
   grandTotal: number;
   status: InvoiceStatus;
+  /** Never "part_paid": a purchase is paid in full or not at all. */
+  state: BillState;
 };
 
 /**

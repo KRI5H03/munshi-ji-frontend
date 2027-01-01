@@ -4,12 +4,12 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
-import { CancelledLabel } from "@/components/ui/cancelled-label";
 import { Card, PageHeader, btnOutline, btnPrimary, btnRow, tableCls } from "@/components/ui/kit";
 import { OpenRow } from "@/components/ui/open-row";
 import { ListError, ListMessage, ListPlaceholder, ListSearch, NoSuchPage } from "@/components/ui/list-states";
 import { OrderToggle } from "@/components/ui/order-toggle";
 import { Pager } from "@/components/ui/pager";
+import { StateBadge } from "@/components/ui/state-badge";
 import { useListUrl, useUrlSearch } from "@/hooks/use-list-url";
 import { useFirmId } from "@/hooks/use-firm-id";
 import { listPurchases } from "@/lib/api/purchases";
@@ -26,10 +26,6 @@ function Amount({ purchase, className }: { purchase: PurchaseRow; className?: st
       {formatRupees(purchase.grandTotal)}
     </span>
   );
-}
-
-function Status({ purchase }: { purchase: PurchaseRow }) {
-  return purchase.status === "cancelled" ? <CancelledLabel /> : <span className="text-muted-foreground">Entered</span>;
 }
 
 function PurchasesTable({ purchases }: { purchases: PurchaseRow[] }) {
@@ -54,11 +50,9 @@ function PurchasesTable({ purchases }: { purchases: PurchaseRow[] }) {
               <td className="px-4 py-1">
                 <span className="flex flex-wrap items-center gap-2 font-bold">
                   {p.billedToName}
-                  {p.status === "cancelled" && (
-                    <span className="md:hidden">
-                      <CancelledLabel />
-                    </span>
-                  )}
+                  <span className="md:hidden">
+                    <StateBadge state={p.state} />
+                  </span>
                 </span>
               </td>
               <td className="num px-4 py-1 whitespace-nowrap">{p.supplierInvoiceNo}</td>
@@ -67,7 +61,7 @@ function PurchasesTable({ purchases }: { purchases: PurchaseRow[] }) {
                 <Amount purchase={p}  />
               </td>
               <td className="hidden px-4 py-1 md:table-cell">
-                <Status purchase={p} />
+                <StateBadge state={p.state} />
               </td>
               <td className="px-4 py-1 text-right">
                 <GuardedLink
@@ -102,7 +96,7 @@ function PurchaseCards({ purchases }: { purchases: PurchaseRow[] }) {
             <span className="num mt-1 block">Bill {p.supplierInvoiceNo}</span>
             <span className="mt-1 flex items-center justify-between gap-3">
               <span className="num text-muted-foreground">{formatDate(p.date)}</span>
-              {p.status === "cancelled" && <CancelledLabel />}
+              <StateBadge state={p.state} />
             </span>
           </GuardedLink>
         </li>
