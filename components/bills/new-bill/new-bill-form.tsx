@@ -28,8 +28,9 @@ import { getProfile } from "@/lib/api/business";
 import { errorMessage, isApiError } from "@/lib/api/client";
 import { canBeBilled, listContacts, listCustomers } from "@/lib/api/contacts";
 import { applyFieldErrors } from "@/lib/api/form-errors";
-import { createSale, type CreateSaleBody } from "@/lib/api/sales";
+import { createSale, lastRates, type CreateSaleBody, type LastRate } from "@/lib/api/sales";
 import { livePreview } from "@/lib/bill/live-preview";
+import { paiseToInput } from "@/lib/bill/parse";
 import { formatRupees } from "@/lib/money";
 import { keys } from "@/lib/query";
 import {
@@ -170,9 +171,45 @@ export function NewBillForm({
   const { preview, completeLines, lineRate, dateHasNoRule } = livePreview(values, interState);
   const liveStock = new Map((trackStock ? stockProblems(values.lines) : []).map((p) => [p.index, p.message]));
 
+  /** The other customer's rates go at once, so a quick save cannot use them. Typed rates stay. */
+  function clearFilledRates() {
+    form.getValues("lines").forEach((line, index) => {
+      if (line.rateTyped || !line.lastRateOn) return;
+      setValue(`lines.${index}.rate`, "");
+      setValue(`lines.${index}.lastRateOn`, undefined);
+    });
+  }
+
+  /** Fills each rate the user has not typed with what this customer last paid. Never bought: it stays empty. */
+  async function fillLastRates() {
+    const customerId = form.getValues("billedTo")?.id;
+    const open = form.getValues("lines").filter((line) => !line.rateTyped && !line.lastRateOn);
+    if (!customerId || open.length === 0) return;
+    let rates: LastRate[];
+    try {
+      rates = await lastRates(customerId, open.map((line) => line.item.id));
+    } catch {
+      toast.error("The last rate could not be loaded. Please type the rate.");
+      return;
+    }
+    // While waiting, the customer may have changed, a line may be gone, or a rate typed.
+    if (form.getValues("billedTo")?.id !== customerId) return;
+    form.getValues("lines").forEach((line, index) => {
+      const last = rates.find((r) => r.itemId === line.item.id);
+      if (!last || line.rateTyped || line.lastRateOn) return;
+      setValue(`lines.${index}.rate`, paiseToInput(last.rate), { shouldDirty: true });
+      setValue(`lines.${index}.lastRateOn`, last.date);
+      clearErrors(`lines.${index}.rate`);
+      const box = document.activeElement;
+      if (box instanceof HTMLInputElement && box.name === `lines.${index}.rate`) box.select();
+    });
+  }
+
   function chooseCustomer(contact: Contact) {
     setValue("billedTo", contact, { shouldDirty: true });
     clearErrors("billedTo");
+    clearFilledRates();
+    void fillLastRates();
     // Pieces and rate come next.
     focusLater(ADD_ITEM_ID);
   }
@@ -181,6 +218,7 @@ export function NewBillForm({
     if (lines.fields.length >= MAX_LINES) return;
     clearErrors("lines");
     lines.append({ key: newLineKey(), item, qty: "", rate: "" }, { focusName: `lines.${lines.fields.length}.qty` });
+    void fillLastRates();
   }
 
   const firm = profile.data;
@@ -226,6 +264,7 @@ export function NewBillForm({
                     changeLabel="Change"
                     onChange={() => {
                       setValue("billedTo", null, { shouldDirty: true });
+                    clearFilledRates();
                       window.setTimeout(() => customerSearchRef.current?.focus(), 0);
                     }}
                   />
@@ -261,7 +300,15 @@ export function NewBillForm({
             fields={lines.fields}
             lines={values.lines}
             maxLines={MAX_LINES}
-            registerLine={(index, field) => register(`lines.${index}.${field}`)}
+            registerLine={(index, field) =>
+            register(`lines.${index}.${field}`, {
+              onChange: () => {
+                if (field !== "rate") return;
+                setValue(`lines.${index}.rateTyped`, true);
+                setValue(`lines.${index}.lastRateOn`, undefined);
+              },
+            })
+          }
             lineErrors={(index) => ({
               qty: errors.lines?.[index]?.qty?.message ?? liveStock.get(index),
               rate: errors.lines?.[index]?.rate?.message,

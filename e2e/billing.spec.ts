@@ -274,5 +274,67 @@ for (const i of runs) {
       expect((await saveBill(page)).grandTotal).toBe(315_000);
       expect(await billCount(api)).toBe(1);
     });
+
+    test("last rate: filled from this customer's newest bill, never over a typed rate, and again when the customer changes", { tag: ["@billing", "@sales"] }, async ({ page }) => {
+      const { t, api, customer: a, item: kurta } = await firm(page, `LST${i}`);
+      const b = await makeContact(api, { name: `${t} BABA`, contactType: "both", city: "Agra", stateCode: "09" });
+      const shirt = await makeItem(api, `${t} SHIRT`, 100);
+      const sell = (who: string, date: string, itemId: string, r: number) =>
+        api.post<{ invoice: { id: string } }>("/sales", { date, billedToContactId: who, lines: [{ itemId, qty: 1, rate: r }] });
+      await sell(a.id, "2026-12-10", kurta.id, 85_050);
+      await sell(a.id, "2026-12-01", kurta.id, 70_000); // saved later, but an older date
+      const wrong = (await sell(a.id, "2026-12-20", kurta.id, 99_900)).invoice;
+      await api.post(`/sales/${wrong.id}/cancel`, { reason: "test" });
+      await sell(b.id, "2026-11-05", kurta.id, 90_000);
+      await sell(b.id, "2026-11-05", shirt.id, 40_000);
+
+      await page.goto("/bills/new");
+      // Item first, customer after: filled once the customer is known.
+      await expect(customerBox(page)).toBeFocused();
+      await page.keyboard.press("Escape"); // its list covers the item box
+      await choose(page, /Add (another )?item/, kurta.designNo, kurta.designNo);
+      await expect(rate(page, 1)).toHaveValue("");
+      await choose(page, "Customer", a.name, a.name);
+      await expect(rate(page, 1)).toHaveValue("850.50");
+      await expect(page.getByText("Last rate, 10 Dec 2026")).toBeVisible();
+      // Never bought by this customer: empty.
+      await choose(page, /Add (another )?item/, shirt.designNo, shirt.designNo);
+      await choose(page, /Add (another )?item/, kurta.designNo, kurta.designNo);
+      await expect(rate(page, 3)).toHaveValue("850.50");
+      await expect(rate(page, 2)).toHaveValue("");
+
+      // Typing replaces the filled rate; its small text goes.
+      await pieces(page, 1).focus();
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("800");
+      await expect(rate(page, 1)).toHaveValue("800");
+      await expect(page.getByText(/^Last rate/)).toHaveCount(1);
+
+      // Another customer: line 1 was typed and stays, lines 2 and 3 get the new customer's rates.
+      await page.getByRole("button", { name: "Change", exact: true }).click();
+      await expect(rate(page, 3)).toHaveValue("");
+      await choose(page, "Customer", b.name, b.name);
+      await expect(rate(page, 2)).toHaveValue("400");
+      await expect(rate(page, 3)).toHaveValue("900");
+      await expect(rate(page, 1)).toHaveValue("800");
+      await expect(page.getByText("Last rate, 5 Nov 2026")).toHaveCount(2);
+
+      // A slow answer never lands on a rate typed meanwhile, nor comes from the customer before.
+      await page.route("**/api/sales/last-rates**", async (route) => {
+        await new Promise((ok) => setTimeout(ok, 700));
+        await route.continue();
+      });
+      await choose(page, /Add (another )?item/, kurta.designNo, kurta.designNo);
+      await rate(page, 4).fill("5");
+      await page.waitForTimeout(1000);
+      await expect(rate(page, 4)).toHaveValue("5");
+      await page.getByRole("button", { name: "Change", exact: true }).click();
+      await choose(page, "Customer", a.name, a.name);
+      await page.getByRole("button", { name: "Change", exact: true }).click();
+      await choose(page, "Customer", b.name, b.name);
+      await expect(rate(page, 3)).toHaveValue("900");
+      await page.waitForTimeout(800);
+      await expect(rate(page, 3)).toHaveValue("900");
+    });
   });
 }

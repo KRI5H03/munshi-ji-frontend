@@ -12,7 +12,7 @@ import { useTrackStock } from "@/hooks/use-track-stock";
 import { listItems } from "@/lib/api/items";
 import { parseQty, parseRupees } from "@/lib/bill/parse";
 import { itemMeta, itemText } from "@/lib/item";
-import { formatBp, formatPaise } from "@/lib/money";
+import { formatBp, formatDate, formatPaise } from "@/lib/money";
 import { keys } from "@/lib/query";
 import type { BillLineValues } from "@/lib/schemas/sale";
 import { stateName } from "@/lib/states";
@@ -218,9 +218,9 @@ export function ItemLines({
 
       <ol>
         {fields.map((field, index) => {
-          const line = lines[index] ?? { qty: "", rate: "" };
-          const qty = parseQty(line.qty);
-          const rate = parseRupees(line.rate);
+          const line: Partial<BillLineValues> = lines[index] ?? {};
+          const qty = parseQty(line.qty ?? "");
+          const rate = parseRupees(line.rate ?? "");
           const amount = qty !== null && rate !== null ? qty * rate : null;
           const { qty: qtyError, rate: rateError } = lineErrors(index);
           const gst = lineGst(index);
@@ -258,6 +258,10 @@ export function ItemLines({
                 placeholder="0.00"
                 inputClassName="num text-right @xl:h-9 @xl:px-2"
                 error={rateError}
+                hint={line.lastRateOn && `Last rate, ${formatDate(line.lastRateOn)}`}
+                hintClassName="mt-1 text-right text-xs/4"
+                // Typing replaces the rate that was filled in.
+                onFocus={(event) => event.currentTarget.select()}
                 {...registerLine(index, "rate")}
               />
               <div className="order-last col-span-3 text-right @xl:order-none @xl:col-span-1 @xl:pt-0.5">

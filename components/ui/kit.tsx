@@ -63,6 +63,7 @@ export function FieldShell({
   label,
   htmlFor,
   hint,
+  hintClassName,
   error,
   className,
   children,
@@ -70,6 +71,7 @@ export function FieldShell({
   label: string;
   htmlFor: string;
   hint?: string;
+  hintClassName?: string;
   error?: string;
   className?: string;
   children: React.ReactNode;
@@ -85,7 +87,7 @@ export function FieldShell({
           {error}
         </p>
       ) : hint ? (
-        <p id={`${htmlFor}-hint`} className="mt-2 text-muted-foreground">
+        <p id={`${htmlFor}-hint`} className={cn("mt-2 text-muted-foreground", hintClassName)}>
           {hint}
         </p>
       ) : null}
@@ -93,12 +95,12 @@ export function FieldShell({
   );
 }
 
-type FieldExtras = { label: string; hint?: string; error?: string; inputClassName?: string };
+type FieldExtras = { label: string; hint?: string; hintClassName?: string; error?: string; inputClassName?: string };
 
-export function Field({ label, hint, error, className, inputClassName, ...props }: React.ComponentProps<"input"> & FieldExtras) {
+export function Field({ label, hint, hintClassName, error, className, inputClassName, ...props }: React.ComponentProps<"input"> & FieldExtras) {
   const id = useId();
   return (
-    <FieldShell label={label} htmlFor={id} hint={hint} error={error} className={className}>
+    <FieldShell label={label} htmlFor={id} hint={hint} hintClassName={hintClassName} error={error} className={className}>
       <Input
         id={id}
         aria-invalid={error ? true : undefined}
