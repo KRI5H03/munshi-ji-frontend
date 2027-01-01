@@ -114,7 +114,8 @@ export function Shortcuts() {
     }
     function goBack(): boolean {
       const active = document.activeElement;
-      if (active instanceof HTMLElement && active.closest("tr[data-row]")) {
+      // A row on screen only: for a moment after Enter the cursor is still on the row of the list just left.
+      if (active instanceof HTMLElement && active.closest("tr[data-row]")?.checkVisibility()) {
         active.blur();
         return true;
       }
