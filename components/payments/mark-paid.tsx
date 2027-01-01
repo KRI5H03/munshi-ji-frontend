@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { PartyLink } from "@/components/customers/party-link";
 import { BankSelect, ModeSelect, useBankChoice } from "@/components/payments/mode-bank";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { Field, btnOutline, btnPrimary } from "@/components/ui/kit";
@@ -19,7 +20,7 @@ export function MarkPaidButton({
   className,
 }: {
   firmId: string;
-  bill: { id: string; billNo: string; total: number; supplierName: string; date: string };
+  bill: { id: string; billNo: string; total: number; supplierId: string; supplierName: string; date: string };
   className?: string;
 }) {
   const queryClient = useQueryClient();
@@ -68,7 +69,8 @@ export function MarkPaidButton({
         title={`Mark bill ${bill.billNo} as paid?`}
         description={
           <>
-            The whole bill, <span className="num">{formatRupees(bill.total)}</span>, paid to {bill.supplierName}.
+            The whole bill, <span className="num">{formatRupees(bill.total)}</span>, paid to{" "}
+            <PartyLink id={bill.supplierId} name={bill.supplierName} className="font-semibold text-foreground" onOpen={close} />.
           </>
         }
         busy={save.isPending}

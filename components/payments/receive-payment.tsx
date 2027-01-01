@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { PartyLink } from "@/components/customers/party-link";
 import { BankSelect, ModeSelect, useBankChoice } from "@/components/payments/mode-bank";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { Field, btnOutline, btnPrimary } from "@/components/ui/kit";
@@ -106,17 +107,22 @@ export function ReceiveDialog({
     setTried(false);
     setServerError(null);
   }
+  const close = () => {
+    reset();
+    onClose();
+  };
 
   return (
     <FormDialog
       open={open}
-      title={`Receive payment from ${contact.name}`}
+      title={
+        <>
+          Receive payment from <PartyLink id={contact.id} name={contact.name} onOpen={close} />
+        </>
+      }
       description="It clears the opening balance first, then the oldest unpaid bills. Extra money is kept as an advance."
       busy={save.isPending}
-      onClose={() => {
-        reset();
-        onClose();
-      }}
+      onClose={close}
     >
       <form
         noValidate

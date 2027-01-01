@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
+import { PartyLink } from "@/components/customers/party-link";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
 import { Card, PageHeader, btnOutline, btnPrimary, btnRow, tableCls } from "@/components/ui/kit";
@@ -49,7 +50,7 @@ function PurchasesTable({ purchases }: { purchases: PurchaseRow[] }) {
             <OpenRow key={p.id} href={`/purchases/${p.id}`}>
               <td className="px-4 py-1">
                 <span className="flex flex-wrap items-center gap-2 font-bold">
-                  {p.billedToName}
+                  <PartyLink id={p.billedToContactId} name={p.billedToName} />
                   <span className="md:hidden">
                     <StateBadge state={p.state} />
                   </span>
@@ -84,21 +85,19 @@ function PurchaseCards({ purchases }: { purchases: PurchaseRow[] }) {
   return (
     <ul className="grid gap-3 sm:hidden">
       {purchases.map((p) => (
-        <li key={p.id}>
-          <GuardedLink
-            href={`/purchases/${p.id}`}
-            className="block rounded-xl border border-border bg-card p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <span className="flex items-baseline justify-between gap-3">
-              <span className="min-w-0 text-lg font-bold">{p.billedToName}</span>
-              <Amount purchase={p} className="text-lg" />
-            </span>
-            <span className="num mt-1 block">Bill {p.supplierInvoiceNo}</span>
-            <span className="mt-1 flex items-center justify-between gap-3">
-              <span className="num text-muted-foreground">{formatDate(p.date)}</span>
-              <StateBadge state={p.state} />
-            </span>
+        // The bill link covers the whole card; the name sits above it with its own link.
+        <li key={p.id} className="relative rounded-xl border border-border bg-card p-4 has-[a[data-card]:focus-visible]:ring-3 has-[a[data-card]:focus-visible]:ring-ring/50">
+          <span className="flex items-baseline justify-between gap-3">
+            <PartyLink id={p.billedToContactId} name={p.billedToName} className="relative z-10 min-w-0 text-lg font-bold" />
+            <Amount purchase={p} className="text-lg" />
+          </span>
+          <GuardedLink data-card href={`/purchases/${p.id}`} className="num mt-1 block outline-none after:absolute after:inset-0">
+            Bill {p.supplierInvoiceNo}
           </GuardedLink>
+          <span className="mt-1 flex items-center justify-between gap-3">
+            <span className="num text-muted-foreground">{formatDate(p.date)}</span>
+            <StateBadge state={p.state} />
+          </span>
         </li>
       ))}
     </ul>

@@ -123,7 +123,7 @@ function BillsTable({ firmId, rows, which, contact }: { firmId: string; rows: Ac
               {which === "supplier" && (
                 <td className="py-1 pl-4 text-right">
                   {b.state === "unpaid" && (
-                    <MarkPaidButton className={btnRow} firmId={firmId} bill={{ id: b.id, billNo: b.billNo, total: b.total, supplierName: contact.name, date: b.date }} />
+                    <MarkPaidButton className={btnRow} firmId={firmId} bill={{ id: b.id, billNo: b.billNo, total: b.total, supplierId: contact.id, supplierName: contact.name, date: b.date }} />
                   )}
                 </td>
               )}

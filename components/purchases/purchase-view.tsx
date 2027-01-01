@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
+import { PartyLink } from "@/components/customers/party-link";
 import { CancelPurchaseButton } from "@/components/purchases/cancel-purchase";
 import { SHIPPING_NOTE } from "@/components/purchases/new-purchase";
 import { CancelPaymentButton } from "@/components/payments/cancel-payment";
@@ -78,7 +79,9 @@ function Details({ data }: { data: PurchaseDetail }) {
     <Card className="grid gap-6 md:grid-cols-2">
       <div>
         <h2 className="text-xl font-bold">Supplier</h2>
-        <p className="mt-3 text-lg font-bold">{invoice.billedToName}</p>
+        <p className="mt-3 text-lg font-bold">
+          <PartyLink id={invoice.billedToContactId} name={invoice.billedToName} />
+        </p>
         {invoice.billedToAddress && <p className="whitespace-pre-line">{invoice.billedToAddress}</p>}
         <dl className="mt-3 grid gap-3 sm:grid-cols-2">
           <Detail label="State" value={`${invoice.billedToStateCode} ${stateName(invoice.billedToStateCode)}`} />
@@ -254,7 +257,7 @@ function PurchaseViewLoaded({ firmId, id }: { firmId: string; id: string }) {
             Purchase <span className="num">{invoice.supplierInvoiceNo}</span>
           </h1>
           <p className="mt-1 text-lg text-muted-foreground">
-            {invoice.billedToName}, {formatDate(invoice.date)}, <span className="num">{formatRupees(invoice.grandTotal)}</span>
+            <PartyLink id={invoice.billedToContactId} name={invoice.billedToName} />, {formatDate(invoice.date)}, <span className="num">{formatRupees(invoice.grandTotal)}</span>
           </p>
         </div>
         {isOwner && !cancelled && !paid && (
@@ -285,7 +288,7 @@ function PurchaseViewLoaded({ firmId, id }: { firmId: string; id: string }) {
           {!paid && (
             <MarkPaidButton
               firmId={firmId}
-              bill={{ id: invoice.id, billNo: invoice.supplierInvoiceNo, total: invoice.grandTotal, supplierName: invoice.billedToName, date: invoice.date }}
+              bill={{ id: invoice.id, billNo: invoice.supplierInvoiceNo, total: invoice.grandTotal, supplierId: invoice.billedToContactId, supplierName: invoice.billedToName, date: invoice.date }}
             />
           )}
         </div>
