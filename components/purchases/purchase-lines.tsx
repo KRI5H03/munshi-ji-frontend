@@ -10,9 +10,11 @@ import { ItemOption } from "@/components/bills/new-bill/parts";
 import { Card, Field, SelectField, btnOutline } from "@/components/ui/kit";
 import { SearchSelect } from "@/components/ui/search-select";
 import { PURCHASE_GST_RATES_BP } from "@/lib/api/purchases";
+import { useTrackStock } from "@/hooks/use-track-stock";
 import { listItems } from "@/lib/api/items";
 import { purchaseLineGross } from "@/lib/bill/calc";
 import { parseRupees } from "@/lib/bill/parse";
+import { itemMeta, itemText } from "@/lib/item";
 import { formatBp, formatPaise } from "@/lib/money";
 import { keys } from "@/lib/query";
 import {
@@ -54,7 +56,7 @@ function KindToggle({
           tabIndex={-1}
           onClick={() => kind !== k && onChange(k)}
           className={cn(
-            "inline-flex h-10 items-center gap-2 rounded-md px-3 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+            "inline-flex h-10 items-center gap-2 rounded-md px-3 @xl:h-7 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
             kind === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -144,6 +146,7 @@ export function PurchaseLines({
   onAddItem: (item: Item) => void;
   onAddRawMaterial: () => void;
 }) {
+  const trackStock = useTrackStock();
   const addError = errors.lines?.message ?? errors.lines?.root?.message;
   return (
     <Card className="@container p-0 sm:p-0">
@@ -164,7 +167,7 @@ export function PurchaseLines({
           const amount = qtyMilli !== null && rate !== null ? purchaseLineGross(qtyMilli, rate) : null;
           const isItem = line.kind === "item";
           return (
-            <li key={field.id} className="grid gap-4 border-b border-border px-4 py-5 @2xl:px-6">
+            <li key={field.id} className="grid gap-4 border-b border-border px-4 py-5 @xl:gap-2 @xl:py-2">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="num text-lg font-bold text-muted-foreground">{index + 1}</span>
@@ -175,7 +178,7 @@ export function PurchaseLines({
                   tabIndex={-1}
                   onClick={() => onRemove(index)}
                   aria-label={`Remove line ${index + 1}`}
-                  className="flex size-12 items-center justify-center rounded-lg text-destructive hover:bg-destructive/5"
+                  className="flex size-12 items-center justify-center rounded-lg text-destructive @xl:size-9 hover:bg-destructive/5"
                 >
                   <Trash2 className="size-5" aria-hidden />
                 </button>
@@ -187,7 +190,7 @@ export function PurchaseLines({
                     <div className="min-w-0">
                       <p className="text-lg font-bold">{line.item.description}</p>
                       <p className="num text-muted-foreground">
-                        {line.item.designNo}, HSN {line.item.hsnCode}, {line.item.stockQty} {line.item.unit.toLowerCase()} in stock
+                        {itemMeta(line.item, trackStock)}
                       </p>
                     </div>
                     <button type="button" tabIndex={-1} onClick={() => onPickItem(index, null)} className={cn(btnOutline, "h-10")}>
@@ -203,7 +206,7 @@ export function PurchaseLines({
                     queryKey={(s) => keys.itemsSearch(firmId, s)}
                     fetch={listItems}
                     getKey={(i) => i.id}
-                    getText={(i) => `${i.description}, ${i.designNo}, ${i.stockQty} in stock`}
+                    getText={(i) => itemText(i, trackStock)}
                     renderOption={(i) => <ItemOption item={i} />}
                     onSelect={(i) => onPickItem(index, i)}
                     emptyText={(s) => (s ? `No item matches “${s}”` : "No items yet. Add one under Items.")}
@@ -211,7 +214,7 @@ export function PurchaseLines({
                   />
                 )
               ) : (
-                <div className="grid gap-4 @2xl:grid-cols-[minmax(0,1fr)_9rem]">
+                <div className="grid gap-4 @xl:grid-cols-[minmax(0,1fr)_9rem]">
                   <Field
                     label="Description"
                     aria-label={`Description, line ${index + 1}`}
@@ -237,7 +240,7 @@ export function PurchaseLines({
               <div
                 className={cn(
                   "grid grid-cols-2 items-start gap-4",
-                  isItem ? "@2xl:grid-cols-[8rem_9rem_13rem_minmax(0,1fr)]" : "@2xl:grid-cols-[8rem_7rem_9rem_13rem_minmax(0,1fr)]",
+                  isItem ? "@xl:grid-cols-[8rem_9rem_13rem_minmax(0,1fr)]" : "@xl:grid-cols-[8rem_7rem_9rem_13rem_minmax(0,1fr)]",
                 )}
               >
                 <Field
@@ -282,7 +285,7 @@ export function PurchaseLines({
                   error={lineErrors?.gst?.message}
                   onChange={(value) => onGstChange(index, value)}
                 />
-                <div className="col-span-2 text-right @2xl:col-span-1 @2xl:pt-9">
+                <div className="col-span-2 text-right @xl:col-span-1 @xl:pt-9">
                   <p className="num text-lg font-bold">
                     <span className="font-normal text-muted-foreground">Amount </span>
                     {amount === null ? "—" : formatPaise(amount)}
@@ -294,7 +297,7 @@ export function PurchaseLines({
         })}
       </ol>
 
-      <div className="grid gap-3 p-4 @2xl:grid-cols-[minmax(0,1fr)_auto] @2xl:items-end @2xl:px-6">
+      <div className="grid gap-3 p-4 @xl:grid-cols-[minmax(0,1fr)_auto] @xl:items-end @xl:px-6">
         {fields.length < maxLines ? (
           <>
             <SearchSelect<Item>
@@ -304,7 +307,7 @@ export function PurchaseLines({
               queryKey={(s) => keys.itemsSearch(firmId, s)}
               fetch={listItems}
               getKey={(i) => i.id}
-              getText={(i) => `${i.description}, ${i.designNo}, ${i.stockQty} in stock`}
+              getText={(i) => itemText(i, trackStock)}
               renderOption={(i) => <ItemOption item={i} />}
               onSelect={onAddItem}
               emptyText={(s) => (s ? `No item matches “${s}”` : "No items yet. Add one under Items.")}

@@ -10,7 +10,7 @@ export default function NewPurchasePage() {
     <>
       <PageHeader
         title="New purchase"
-        sub="Enter a bill from a supplier: items from your list or raw material. Item pieces are added to stock."
+        sub="Enter a bill from a supplier: items from your list or raw material."
         back={<BackLink href="/purchases" to="purchases" />}
       />
       <NewPurchase />

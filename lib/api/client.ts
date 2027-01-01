@@ -38,7 +38,7 @@ export function errorMessage(error: unknown): string {
 type Access = "none" | "user" | "firm";
 
 type RequestOptions = {
-  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   access?: Access;
   query?: Record<string, string | undefined>;

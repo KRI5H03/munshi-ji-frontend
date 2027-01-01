@@ -6,6 +6,7 @@ export function BackLink({ href, to }: { href: string; to: string }) {
   return (
     <GuardedLink
       href={href}
+      data-back
       aria-label={`Back to ${to}`}
       className="-ml-2 inline-flex h-11 items-center gap-2 rounded-lg px-2 text-lg font-medium text-accent-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
     >

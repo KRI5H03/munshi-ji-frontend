@@ -51,7 +51,7 @@ export type CreatePurchaseBody = {
   vehicleNo?: string;
   station?: string;
   /** "Paid" on the form: paid in full on the bill date. Left out = not paid. */
-  paid?: { mode: PaymentMode };
+  paid?: { mode: PaymentMode; bankId?: string | undefined };
 };
 
 /** Saves the purchase: stock goes up and the supplier's account gets a credit. */

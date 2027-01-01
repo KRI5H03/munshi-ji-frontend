@@ -1,15 +1,20 @@
-import type { AccountBill, BillState } from "@/lib/types";
+import type { AccountBill, BillState, OpeningState } from "@/lib/types";
 
-export type PreviewLine = { id: string; billNo: string; date: string; due: number; paidNow: number; clears: boolean };
+export type PreviewLine = { id: string; /** null = the opening balance */ billNo: string | null; date: string; due: number; paidNow: number; clears: boolean };
 
 /**
- * What a new receipt would clear, before saving. The server already applied earlier receipts
+ * What a new receipt would clear, before saving: the opening balance first, then bills. The server already applied earlier receipts
  * oldest bill first, so new money goes on to the bills still due, oldest first (FIFO).
  * `bills` must be OLDEST FIRST, as the server orders them (date, then bill no.). amount + kasar both count.
  */
-export function previewReceipt(bills: AccountBill[], amount: number, kasar: number) {
+export function previewReceipt(bills: AccountBill[], amount: number, kasar: number, opening: OpeningState | null = null) {
   let pot = amount + kasar;
   const lines: PreviewLine[] = [];
+  if (opening && opening.due > 0) {
+    const paidNow = Math.min(pot, opening.due);
+    pot -= paidNow;
+    lines.push({ id: "opening", billNo: null, date: opening.asOn, due: opening.due, paidNow, clears: paidNow === opening.due });
+  }
   const open = bills.filter((b) => b.state !== "cancelled" && b.due > 0);
   for (const b of open) {
     if (pot <= 0) break;

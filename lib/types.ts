@@ -27,6 +27,8 @@ export type Business = {
   msmeUdhyamNo: string | null;
   branchAddress: string | null;
   jurisdiction: string | null;
+  trackStock: boolean;
+  /** The bank that prints on bills (a copy; change it in the bank list). */
   bankName: string | null;
   bankAccountNo: string | null;
   ifsc: string | null;
@@ -34,6 +36,16 @@ export type Business = {
   termsText: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+/** One of the firm's own banks. */
+export type Bank = {
+  id: string;
+  name: string;
+  branch: string | null;
+  accountNo: string | null;
+  ifsc: string | null;
+  printOnBills: boolean;
 };
 
 export type ContactType = "customer" | "supplier" | "both";
@@ -60,7 +72,7 @@ export type Item = {
   businessId: string;
   description: string;
   hsnCode: string;
-  designNo: string;
+  designNo: string | null;
   unit: string;
   stockQty: number;
   deletedAt: string | null;
@@ -154,7 +166,7 @@ export type InvoiceLine = {
   itemId: string;
   description: string;
   hsnCode: string;
-  designNo: string;
+  designNo: string | null;
   unit: string;
   qty: number;
   rate: number;
@@ -193,6 +205,8 @@ export type SaleDetail = {
   invoice: Invoice;
   lines: InvoiceLine[];
   taxSummary: TaxRow[];
+  /** False when it was saved with stock tracking off. */
+  stockMoved: boolean;
 };
 
 /** One light row from GET /api/purchases. */
@@ -233,8 +247,9 @@ export type PurchaseDetail = {
   invoice: PurchaseInvoice;
   lines: PurchaseLine[];
   taxSummary: TaxRow[];
+  stockMoved: boolean;
   /** The active payment if paid, else the latest cancelled one, else null. */
-  payment: Payment | null;
+  payment: (Payment & { bankName: string | null }) | null;
 };
 
 export type PaymentMode = "cash" | "upi" | "bank" | "cheque";
@@ -253,6 +268,7 @@ export type Payment = {
   amount: number;
   kasar: number;
   mode: PaymentMode;
+  bankId: string | null;
   note: string | null;
   status: InvoiceStatus;
   cancelledAt: string | null;
@@ -282,6 +298,7 @@ export type AccountPayment = {
   amount: number;
   kasar: number;
   mode: PaymentMode;
+  bankName: string | null;
   note: string | null;
   status: InvoiceStatus;
   cancelReason: string | null;
@@ -289,6 +306,11 @@ export type AccountPayment = {
 
 export type StatementRow = {
   date: string;
+  type: "opening" | "sale" | "purchase" | "receipt" | "payment" | "kasar" | "cancel";
+  /** Bill no., or the receipt no. */
+  billNo: string | null;
+  /** The items of a bill, or how it was paid. */
+  details: string;
   particulars: string;
   debit: number;
   credit: number;
@@ -298,8 +320,12 @@ export type StatementRow = {
   paymentId: string | null;
 };
 
+/** What was owed before the "as on" day; receipts clear it before any bill. */
+export type OpeningState = { amount: number; asOn: string; paid: number; due: number; state: BillState };
+
 /** The summary card of one side: as a customer ("Owes you") or as a supplier ("You owe"). */
 export type AccountSide = {
+  opening: OpeningState | null;
   owed: number;
   surplus: number;
   oldestUnpaidDate: string | null;
@@ -327,8 +353,10 @@ export type Account = {
   list: { rows: AccountBill[] | StatementRow[]; page: number; pageSize: number; total: number };
   /** Statement: the payments whose lines are on this page. */
   payments: AccountPayment[];
-  /** Statement: over every line, not one page. */
-  totals: { debit: number; credit: number; closing: number } | null;
+  /** Statement: the dates it covers (this financial year unless asked). */
+  range: { from: string; to: string } | null;
+  /** Statement: over the whole range, not one page. opening + debit − credit = closing. */
+  totals: { opening: number; debit: number; credit: number; closing: number } | null;
 };
 
 export type Dues = {
@@ -344,6 +372,8 @@ export type ContactUsage = {
   saleBills: number;
   purchaseBills: number;
   payments: number;
+  /** Opening balances: one per side. */
+  openings: number;
   owesYou: number;
   youOwe: number;
   inUse: boolean;

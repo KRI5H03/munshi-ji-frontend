@@ -6,6 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, Lock } from "lucide-react";
 import { useForm, useWatch, type Control } from "react-hook-form";
 import { toast } from "sonner";
+import { BanksCard } from "@/components/settings/banks";
+import { TrackStockCard } from "@/components/settings/track-stock";
 import { useUnsavedChanges } from "@/components/shell/navigation-guard";
 import { Card, Field, PageHeader, TextareaField, btnPrimary } from "@/components/ui/kit";
 import { ListError } from "@/components/ui/list-states";
@@ -68,9 +70,9 @@ function BillTopPreview({ control, firm }: { control: Control<ProfileFormValues>
         </div>
         <div className="mt-3 border-t border-black pt-2 text-[12px]">
           <p>
-            <b>Bank Details :</b> {[v.bankName, v.bankBranch].filter((x) => x?.trim()).join(", ")}
-            {v.bankAccountNo?.trim() && <> A/c No. : {v.bankAccountNo}</>}
-            {v.ifsc?.trim() && <> IFSC : {v.ifsc.toUpperCase()}</>}
+            <b>Bank Details :</b> {[firm.bankName, firm.bankBranch].filter(Boolean).join(", ")}
+            {firm.bankAccountNo && <> A/c No. : {firm.bankAccountNo}</>}
+            {firm.ifsc && <> IFSC : {firm.ifsc}</>}
           </p>
           <p className="mt-2 font-bold underline">Terms &amp; Conditions</p>
           <p>E.&amp; O.E.</p>
@@ -120,6 +122,7 @@ function SettingsForm({ firmId, saved, canEdit }: { firmId: string; saved: Busin
 
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="grid min-w-0 gap-6">
       <form
         noValidate
         onSubmit={form.handleSubmit(
@@ -208,31 +211,6 @@ function SettingsForm({ firmId, saved, canEdit }: { firmId: string; saved: Busin
             />
           </Card>
 
-          <Card className="grid gap-5 sm:grid-cols-2">
-            <h2 className="text-xl font-bold sm:col-span-2">Bank details</h2>
-            <p className="-mt-3 text-muted-foreground sm:col-span-2">Printed on every bill so customers can pay you.</p>
-            <Field label="Bank name" autoComplete="off" error={errors.bankName?.message} {...register("bankName")} />
-            <Field label="Branch" autoComplete="off" error={errors.bankBranch?.message} {...register("bankBranch")} />
-            <Field
-              label="Account no."
-              inputMode="numeric"
-              autoComplete="off"
-              inputClassName="num"
-              error={errors.bankAccountNo?.message}
-              {...register("bankAccountNo")}
-            />
-            <Field
-              label="IFSC"
-              autoComplete="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              maxLength={11}
-              inputClassName="num uppercase"
-              error={errors.ifsc?.message}
-              {...register("ifsc")}
-            />
-          </Card>
-
           <Card>
             <TextareaField
               label="Terms on the bill"
@@ -263,8 +241,11 @@ function SettingsForm({ firmId, saved, canEdit }: { firmId: string; saved: Busin
           </div>
         )}
       </form>
+        <BanksCard firmId={firmId} canEdit={canEdit} />
+        <TrackStockCard firmId={firmId} firm={saved} canEdit={canEdit} />
+      </div>
 
-      <BillTopPreview control={control} firm={current} />
+      <BillTopPreview control={control} firm={saved} />
     </div>
   );
 }

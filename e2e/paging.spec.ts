@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { Api, fakeGstin, makeContact, makeItem, tag, type Contact } from "./api";
+import { Api, fakeGstin, makeContact, makeItem, ownFirm, tag, type Contact } from "./api";
 import { runs } from "./repeat";
 
 type Invoice = { id: string; invoiceNo: string; supplierInvoiceNo: string; grandTotal: number };
@@ -17,8 +17,9 @@ async function sale(api: Api, c: Contact, itemId: string, date: string, qty = 1)
 for (const i of pagingRuns) {
   test.describe(`paging #${i + 1}`, () => {
     test("bills: pages of 50 with the total; Back from a bill returns to the same page; search finds an old bill", { tag: ["@paging", "@sales"] }, async ({ page }) => {
-      const api = new Api();
       const t = tag(`PG${i}`);
+      // Its own firm: other tests add bills while this one counts them.
+      const api = await ownFirm(page, `${t} FIRM`);
       const cust = await makeContact(api, { name: `${t} CUST`, contactType: "customer", city: "Agra", stateCode: "09" });
       const item = await makeItem(api, `${t} KURTA`, 500);
       // An old bill (far from page 1), and enough bills that the firm has at least 2 pages.

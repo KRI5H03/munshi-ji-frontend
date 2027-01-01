@@ -105,7 +105,31 @@
   .print-area {
     border: 0 !important;
     padding: 0 !important;
-    font-size: 10.5pt;
+    font-size: 9.5pt;
+    line-height: 1.35;
     color: #000;
   }
+  /* The page box of a bill has no margins of its own; a long statement needs them on every page.
+     On the body, not the card: a change of page box half way would add a blank page. */
+  body:has(.print-area) {
+    page: statement;
+  }
+  .print-area * {
+    color: #000 !important;
+  }
+  .statement {
+    font-size: inherit;
+  }
+  .statement tr {
+    break-inside: avoid;
+  }
+  /* Column headings repeat on every page; the totals come once, at the end. */
+  .statement tfoot {
+    display: table-row-group;
+  }
+}
+
+@page statement {
+  size: A4;
+  margin: 12mm;
 }

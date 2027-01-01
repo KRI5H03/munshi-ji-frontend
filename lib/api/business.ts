@@ -16,15 +16,11 @@ export type ProfileBody = {
   msmeUdhyamNo: string;
   branchAddress: string;
   jurisdiction: string;
-  bankName: string;
-  bankAccountNo: string;
-  ifsc: string;
-  bankBranch: string;
   termsText: string;
 };
 
 /** PATCH /api/businesses/profile (owner only). Send only what changed. */
-export async function updateProfile(body: Partial<ProfileBody>): Promise<Business> {
+export async function updateProfile(body: Partial<ProfileBody> & { trackStock?: boolean }): Promise<Business> {
   const res = await api<{ business: Business }>("/businesses/profile", { method: "PATCH", body });
   return res.business;
 }

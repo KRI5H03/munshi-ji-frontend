@@ -94,7 +94,7 @@ function BillViewLoaded({ firmId, id }: { firmId: string; id: string }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {isOwner && !cancelled && <CancelBillButton firmId={firmId} invoice={invoice} />}
+          {isOwner && !cancelled && <CancelBillButton firmId={firmId} invoice={invoice} movesStock={firm.data.trackStock && sale.data.stockMoved} />}
           <button type="button" autoFocus onClick={() => window.print()} className={btnPrimary}>
             <Printer className="size-5" aria-hidden />
             Print

@@ -20,7 +20,7 @@ export const UNIT_SUGGESTIONS = ["PCS", "SET", "PAIR", "DOZ", "MTR", "KG", "BOX"
 
 export const itemSchema = z.object({
   description: z.string().trim().min(1, "Enter the item name").max(200, "At most 200 characters"),
-  designNo: z.string().trim().min(1, "Enter the design no.").max(50, "At most 50 characters"),
+  designNo: z.string().trim().max(50, "At most 50 characters"),
   hsnCode: z
     .string()
     .trim()
@@ -46,7 +46,7 @@ export function itemDefaults(item?: Item): ItemFormValues {
 export function toItemBody(v: ItemFormValues): ItemBody {
   return {
     description: v.description.trim(),
-    designNo: v.designNo.trim(),
+    designNo: v.designNo.trim() || null,
     hsnCode: v.hsnCode.trim(),
     unit: v.unit.trim().toUpperCase(),
   };
@@ -60,7 +60,7 @@ export function openingStock(v: ItemFormValues): number {
 export function changedItemFields(body: ItemBody, saved: Item): Partial<ItemBody> {
   const changes: Partial<ItemBody> = {};
   for (const key of ["description", "designNo", "hsnCode", "unit"] as const) {
-    if (body[key] !== saved[key]) changes[key] = body[key];
+    if (body[key] !== saved[key]) Object.assign(changes, { [key]: body[key] });
   }
   return changes;
 }

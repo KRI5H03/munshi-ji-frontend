@@ -40,6 +40,16 @@ describe("previewReceipt", () => {
     expect(p.lines.map((l) => l.id)).toEqual(["b"]);
   });
 
+  it("the opening balance is cleared before any bill", () => {
+    const opening = { amount: 5_00_000, asOn: "2026-04-01", paid: 2_00_000, due: 3_00_000, state: "part_paid" as const };
+    const p = previewReceipt(bills, 4_00_000, 0, opening);
+    expect(p.lines).toEqual([
+      { id: "opening", billNo: null, date: "2026-04-01", due: 3_00_000, paidNow: 3_00_000, clears: true },
+      { id: "b", billNo: "b", date: "2026-04-10", due: 4_00_000, paidNow: 1_00_000, clears: false },
+    ]);
+    expect(previewReceipt([], 5_00_000, 0, opening).toSurplus).toBe(2_00_000);
+  });
+
   it("nothing owed: all surplus", () => {
     expect(previewReceipt([], 500, 0)).toEqual({ lines: [], toSurplus: 500 });
   });
@@ -47,10 +57,11 @@ describe("previewReceipt", () => {
 
 describe("usageText (why a party cannot be deleted)", async () => {
   const { usageText } = await import("@/lib/api/contacts");
-  const u = { saleBills: 0, purchaseBills: 0, payments: 0, owesYou: 0, youOwe: 0, inUse: true };
+  const u = { saleBills: 0, purchaseBills: 0, payments: 0, openings: 0, owesYou: 0, youOwe: 0, inUse: true };
   it("bills and dues, same words as the server", () => {
     expect(usageText({ ...u, saleBills: 12, owesYou: 5_292_000 })).toBe("has 12 bills and owes ₹52,920");
     expect(usageText({ ...u, purchaseBills: 1, youOwe: 52_550 })).toBe("has 1 bill and you owe them ₹525.50");
     expect(usageText({ ...u, saleBills: 3, payments: 2 })).toBe("has 3 bills and 2 payments");
+    expect(usageText({ ...u, openings: 1, owesYou: 5_00_000 })).toBe("has an opening balance and owes ₹5,000");
   });
 });

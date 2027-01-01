@@ -10,9 +10,11 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Card, btnDanger, btnOutline } from "@/components/ui/kit";
 import { ListError } from "@/components/ui/list-states";
 import { useFirmId } from "@/hooks/use-firm-id";
+import { useTrackStock } from "@/hooks/use-track-stock";
 import { useFreshForm } from "@/hooks/use-fresh-form";
 import { errorMessage, isApiError } from "@/lib/api/client";
 import { deleteItem, getItem } from "@/lib/api/items";
+import { itemName } from "@/lib/item";
 import { keys } from "@/lib/query";
 import type { Item } from "@/lib/types";
 
@@ -28,6 +30,7 @@ function DeleteItem({ firmId, item, onDeleted }: { firmId: string; item: Item; o
   const router = useRouter();
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
+  const trackStock = useTrackStock();
   const remove = useMutation({
     mutationFn: () => deleteItem(item.id),
     onSuccess: () => {
@@ -35,7 +38,7 @@ function DeleteItem({ firmId, item, onDeleted }: { firmId: string; item: Item; o
       setAsking(false);
       // Refresh the lists only: asking again for the deleted item would just get "not found".
       void queryClient.invalidateQueries({ queryKey: keys.itemLists(firmId) });
-      toast.success(`${item.description} (${item.designNo}) deleted`);
+      toast.success(`${itemName(item)} deleted`);
       router.push("/items");
     },
     onError: (error) => {
@@ -51,14 +54,14 @@ function DeleteItem({ firmId, item, onDeleted }: { firmId: string; item: Item; o
       </button>
       <ConfirmDialog
         open={asking}
-        title={`Delete ${item.description} (${item.designNo})?`}
+        title={`Delete ${itemName(item)}?`}
         keepLabel="Keep"
         confirmLabel={remove.isPending ? "Deleting" : "Delete"}
         busy={remove.isPending}
         onKeep={() => setAsking(false)}
         onConfirm={() => remove.mutate()}
       >
-        {item.stockQty > 0 && (
+        {trackStock && item.stockQty > 0 && (
           <span className="mb-2 block font-medium text-foreground">
             It still has {item.stockQty} {item.unit.toLowerCase()} in stock.
           </span>

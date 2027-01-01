@@ -14,6 +14,12 @@ export const btnPrimary = cn(btn, "bg-primary text-primary-foreground hover:bg-p
 export const btnOutline = cn(btn, "border border-input bg-card text-foreground hover:bg-muted");
 export const btnDanger = cn(btn, "border border-destructive/40 bg-card text-destructive hover:bg-destructive/5");
 
+/** Slim tables: about 20 rows on a shop's screen. The row itself is the big thing to click (OpenRow). */
+export const tableCls = "w-full text-left text-[15px] leading-5";
+/** A small button inside a slim row. */
+export const btnRow =
+  "inline-flex h-6 items-center rounded-md px-2 text-sm font-semibold whitespace-nowrap text-accent-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
+
 /**
  * Top of every page: title (and a short line under it) on the left, actions on the right.
  * List pages pass their actions with the primary one last, the only filled button.
@@ -31,7 +37,7 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6">
+    <div className="mb-4">
       {back && <div className="mb-3">{back}</div>}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">

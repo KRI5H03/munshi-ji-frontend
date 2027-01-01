@@ -81,9 +81,9 @@ export function ListPlaceholder({ label, columns }: { label: string; columns: st
   return (
     <div role="status" aria-label={label}>
       <Card className="hidden p-0 sm:block sm:p-0">
-        <div className="h-12 border-b border-border bg-muted/60" />
-        {Array.from({ length: 5 }, (_, i) => (
-          <div key={i} className="flex items-center gap-6 border-b border-border px-6 py-4 last:border-b-0">
+        <div className="h-7 border-b border-border bg-muted/60" />
+        {Array.from({ length: 15 }, (_, i) => (
+          <div key={i} className="flex items-center gap-6 border-b border-border px-4 py-1 last:border-b-0">
             {columns.map((width, j) => (
               <span key={j} className={cn("h-5 animate-pulse rounded-md bg-muted", width)} />
             ))}

@@ -20,7 +20,7 @@ export function CancelPurchaseButton({
 }: {
   firmId: string;
   invoice: PurchaseInvoice;
-  /** The bill has item lines, so cancelling takes their pieces back out of stock. */
+  /** The bill moved stock (and stock is tracked), so cancelling takes their pieces back out of stock. */
   movesStock: boolean;
 }) {
   const [open, setOpen] = useState(false);

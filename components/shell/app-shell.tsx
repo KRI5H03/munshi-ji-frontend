@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { btnPrimary } from "@/components/ui/kit";
 import { PHONE_BAR_SLOTS, SECTIONS, sectionFor } from "@/components/shell/nav";
 import { GuardedLink, useConfirmLeave } from "@/components/shell/navigation-guard";
+import { Shortcuts } from "@/components/shell/shortcuts";
 import { clearSession, currentBusiness, useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -142,13 +143,13 @@ function SidebarNav({ pathname, onLogout }: { pathname: string | null; onLogout:
       <GuardedLink
         href="/bills/new"
         aria-current={onNewBill ? "page" : undefined}
-        aria-keyshortcuts="Alt+N"
+        aria-keyshortcuts="F8 Alt+N"
         className={cn(btnPrimary, "mb-4 shrink-0 justify-start", onNewBill && "ring-3 ring-ring/30")}
       >
         <Plus className="size-5" aria-hidden />
         New bill
         <kbd className="ml-auto rounded border border-primary-foreground/40 px-1.5 font-sans text-sm font-medium">
-          Alt+N
+          F8
         </kbd>
       </GuardedLink>
       <nav aria-label="Main" className="flex flex-col gap-1">
@@ -219,6 +220,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <Live render={(pathname) => <PhoneBar pathname={pathname} onLogout={logout} />} />
+      <Shortcuts />
     </div>
   );
 }

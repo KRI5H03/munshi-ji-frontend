@@ -22,7 +22,7 @@ export async function getItem(id: string, signal?: AbortSignal): Promise<Item> {
   return res.item;
 }
 
-export type ItemBody = { description: string; hsnCode: string; designNo: string; unit: string };
+export type ItemBody = { description: string; hsnCode: string; designNo: string | null; unit: string };
 
 /** Opening stock is given only here; after that stock moves only through bills. */
 export async function createItem(body: ItemBody & { openingStock: number }): Promise<Item> {

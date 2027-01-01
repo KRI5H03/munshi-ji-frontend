@@ -200,7 +200,8 @@ function toLineBody(l: PurchaseLineValues, locked: boolean): PurchaseLineBody {
 }
 
 /** Call only with values that passed purchaseSchema. */
-export function toCreatePurchaseBody(values: PurchaseFormValues): CreatePurchaseBody {
+/** `bankId`: for a bill paid by UPI, bank or cheque. */
+export function toCreatePurchaseBody(values: PurchaseFormValues, bankId?: string): CreatePurchaseBody {
   const text = (value: string) => value.trim() || undefined;
   return {
     date: values.date,
@@ -214,7 +215,7 @@ export function toCreatePurchaseBody(values: PurchaseFormValues): CreatePurchase
     transport: text(values.transport),
     vehicleNo: text(values.vehicleNo)?.toUpperCase(),
     station: text(values.station),
-    ...(values.paid === "yes" && values.payMode ? { paid: { mode: values.payMode } } : {}),
+    ...(values.paid === "yes" && values.payMode ? { paid: { mode: values.payMode, ...(bankId ? { bankId } : {}) } } : {}),
   };
 }
 

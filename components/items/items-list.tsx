@@ -6,54 +6,60 @@ import { AdjustStockButton } from "@/components/items/adjust-stock";
 import { StockText } from "@/components/items/stock-badge";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
-import { Card, PageHeader, btnOutline, btnPrimary } from "@/components/ui/kit";
+import { Card, PageHeader, btnOutline, btnPrimary, btnRow, tableCls } from "@/components/ui/kit";
+import { OpenRow } from "@/components/ui/open-row";
 import { ListError, ListMessage, ListPlaceholder, ListSearch, NoSuchPage } from "@/components/ui/list-states";
 import { Pager } from "@/components/ui/pager";
 import { useListUrl, useUrlSearch } from "@/hooks/use-list-url";
 import { useFirmId } from "@/hooks/use-firm-id";
+import { useTrackStock } from "@/hooks/use-track-stock";
 import { listItemsPage } from "@/lib/api/items";
+import { itemMeta, itemText } from "@/lib/item";
 import { showingText } from "@/lib/paging";
 import { keys } from "@/lib/query";
 import type { Item } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 function ItemsTable({ firmId, items }: { firmId: string; items: Item[] }) {
+  const trackStock = useTrackStock();
   return (
     <Card className="hidden overflow-hidden p-0 sm:block sm:p-0">
-      <table className="w-full text-left">
+      <table className={tableCls}>
         <thead className="border-b border-border bg-muted/60 text-muted-foreground">
           <tr>
-            <th className="px-6 py-3 font-semibold">Item</th>
-            <th className="px-4 py-3 font-semibold">Design no.</th>
-            <th className="px-4 py-3 font-semibold">HSN</th>
-            <th className="px-4 py-3 text-right font-semibold">In stock</th>
-            <th className="px-6 py-3">
+            <th className="px-4 py-1 font-semibold">Item</th>
+            <th className="px-4 py-1 font-semibold">Design no.</th>
+            <th className="px-4 py-1 font-semibold">HSN</th>
+            {trackStock && <th className="px-4 py-1 text-right font-semibold">In stock</th>}
+            <th className="px-4 py-1">
               <span className="sr-only">Actions</span>
             </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
           {items.map((i) => (
-            <tr key={i.id}>
-              <td className="px-6 py-3 text-lg font-bold">{i.description}</td>
-              <td className="num px-4 py-3 whitespace-nowrap">{i.designNo}</td>
-              <td className="num px-4 py-3 whitespace-nowrap text-muted-foreground">{i.hsnCode}</td>
-              <td className="px-4 py-3 text-right text-lg">
-                <StockText qty={i.stockQty} unit={i.unit} />
-              </td>
-              <td className="px-6 py-3">
+            <OpenRow key={i.id} href={`/items/${i.id}`}>
+              <td className="px-4 py-1 font-bold">{i.description}</td>
+              <td className="num px-4 py-1 whitespace-nowrap">{i.designNo}</td>
+              <td className="num px-4 py-1 whitespace-nowrap text-muted-foreground">{i.hsnCode}</td>
+              {trackStock && (
+                <td className="px-4 py-1 text-right">
+                  <StockText qty={i.stockQty} unit={i.unit} />
+                </td>
+              )}
+              <td className="px-4 py-1">
                 <span className="flex justify-end gap-2">
-                  <AdjustStockButton firmId={firmId} item={i} />
+                  {trackStock && <AdjustStockButton firmId={firmId} item={i} className={btnRow} />}
                   <GuardedLink
                     href={`/items/${i.id}`}
-                    className={btnOutline}
-                    aria-label={`Edit ${i.description}, ${i.designNo}`}
+                    className={btnRow}
+                    aria-label={`Edit ${itemText(i, false)}`}
                   >
                     Edit
                   </GuardedLink>
                 </span>
               </td>
-            </tr>
+            </OpenRow>
           ))}
         </tbody>
       </table>
@@ -62,26 +68,29 @@ function ItemsTable({ firmId, items }: { firmId: string; items: Item[] }) {
 }
 
 function ItemCards({ firmId, items }: { firmId: string; items: Item[] }) {
+  const trackStock = useTrackStock();
   return (
     <ul className="grid gap-3 sm:hidden">
       {items.map((i) => (
         <li key={i.id} className="rounded-xl border border-border bg-card">
           <GuardedLink
             href={`/items/${i.id}`}
-            aria-label={`Edit ${i.description}, ${i.designNo}`}
+            aria-label={`Edit ${itemText(i, false)}`}
             className="block rounded-t-xl p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <span className="flex items-baseline justify-between gap-3">
               <span className="text-lg font-bold">{i.description}</span>
-              <StockText qty={i.stockQty} unit={i.unit} className="text-lg" />
+              {trackStock && <StockText qty={i.stockQty} unit={i.unit} className="text-lg" />}
             </span>
             <span className="num mt-1 block text-muted-foreground">
-              {i.designNo}, HSN {i.hsnCode}
+              {itemMeta(i, false)}
             </span>
           </GuardedLink>
-          <div className="border-t border-border px-4 py-3">
-            <AdjustStockButton firmId={firmId} item={i} className="h-11 w-full" />
-          </div>
+          {trackStock && (
+            <div className="border-t border-border px-4 py-3">
+              <AdjustStockButton firmId={firmId} item={i} className="h-11 w-full" />
+            </div>
+          )}
         </li>
       ))}
     </ul>
@@ -89,6 +98,7 @@ function ItemCards({ firmId, items }: { firmId: string; items: Item[] }) {
 }
 
 export function ItemsList() {
+  const trackStock = useTrackStock();
   const firmId = useFirmId();
   const url = useListUrl();
   const { text, setText, search, typing } = useUrlSearch(url);
@@ -120,7 +130,7 @@ export function ItemsList() {
   } else if (data.length === 0) {
     body = (
       <ListMessage title="No items yet">
-        <p className="text-muted-foreground">Add the goods you sell, with the stock you have now.</p>
+        <p className="text-muted-foreground">Add the goods you sell{trackStock ? ", with the stock you have now" : ""}.</p>
         <GuardedLink href="/items/new" className={btnPrimary}>
           <Plus className="size-5" aria-hidden />
           Add your first item
@@ -141,14 +151,14 @@ export function ItemsList() {
     <>
       <PageHeader
         title="Items"
-        sub="Stock goes down by itself when you save a bill"
+        sub={trackStock ? "Stock goes down by itself when you save a bill" : "The goods you buy and sell"}
         actions={<PrimaryAction sectionHref="/items" />}
       />
       <ListSearch value={text} onChange={setText} label="Search items" placeholder="Search item name or design no." />
       <p className="sr-only" role="status">
         {typing || (isFetching && isPlaceholderData) ? "Searching" : paged ? showingText(paged) : ""}
       </p>
-      <div className="mt-6">{body}</div>
+      <div className="mt-4">{body}</div>
     </>
   );
 }

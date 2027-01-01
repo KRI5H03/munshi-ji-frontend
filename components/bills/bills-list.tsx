@@ -5,7 +5,8 @@ import { Plus } from "lucide-react";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
 import { CancelledLabel } from "@/components/ui/cancelled-label";
-import { Card, PageHeader, btnOutline, btnPrimary } from "@/components/ui/kit";
+import { Card, PageHeader, btnOutline, btnPrimary, btnRow, tableCls } from "@/components/ui/kit";
+import { OpenRow } from "@/components/ui/open-row";
 import { ListError, ListMessage, ListPlaceholder, ListSearch, NoSuchPage } from "@/components/ui/list-states";
 import { OrderToggle } from "@/components/ui/order-toggle";
 import { Pager } from "@/components/ui/pager";
@@ -67,38 +68,38 @@ function Amount({ sale, className }: { sale: SaleRow; className?: string }) {
 function BillsTable({ sales }: { sales: SaleRow[] }) {
   return (
     <Card className="hidden overflow-hidden p-0 sm:block sm:p-0">
-      <table className="w-full text-left">
+      <table className={tableCls}>
         <thead className="border-b border-border bg-muted/60 text-muted-foreground">
           <tr>
-            <th className="px-6 py-3 font-semibold">Bill no.</th>
-            <th className="px-4 py-3 font-semibold">Date</th>
-            <th className="px-4 py-3 font-semibold">Customer</th>
-            <th className="px-4 py-3 text-right font-semibold">Amount</th>
-            <th className="px-6 py-3">
+            <th className="px-4 py-1 font-semibold">Bill no.</th>
+            <th className="px-4 py-1 font-semibold">Date</th>
+            <th className="px-4 py-1 font-semibold">Customer</th>
+            <th className="px-4 py-1 text-right font-semibold">Amount</th>
+            <th className="px-4 py-1">
               <span className="sr-only">Open</span>
             </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
           {sales.map((s) => (
-            <tr key={s.id}>
-              <td className="num px-6 py-3 text-lg font-bold whitespace-nowrap">{s.invoiceNo}</td>
-              <td className="num px-4 py-3 whitespace-nowrap text-muted-foreground">{formatDate(s.date)}</td>
-              <td className="px-4 py-3">
+            <OpenRow key={s.id} href={`/bills/${s.id}`}>
+              <td className="num px-4 py-1 font-bold whitespace-nowrap">{s.invoiceNo}</td>
+              <td className="num px-4 py-1 whitespace-nowrap text-muted-foreground">{formatDate(s.date)}</td>
+              <td className="px-4 py-1">
                 <span className="flex flex-wrap items-center gap-2">
                   {s.billedToName}
                   {s.status === "cancelled" && <CancelledLabel />}
                 </span>
               </td>
-              <td className="px-4 py-3 text-right">
-                <Amount sale={s} className="text-lg" />
+              <td className="px-4 py-1 text-right">
+                <Amount sale={s}  />
               </td>
-              <td className="px-6 py-3 text-right">
-                <GuardedLink href={`/bills/${s.id}`} className={btnOutline} aria-label={`Open or print bill ${s.invoiceNo}`}>
+              <td className="px-4 py-1 text-right">
+                <GuardedLink href={`/bills/${s.id}`} className={btnRow} aria-label={`Open or print bill ${s.invoiceNo}`}>
                   Open / Print
                 </GuardedLink>
               </td>
-            </tr>
+            </OpenRow>
           ))}
         </tbody>
       </table>
@@ -203,7 +204,7 @@ export function BillsList() {
         {typing || (isFetching && isPlaceholderData) ? "Searching" : paged ? showingText(paged) : ""}
       </p>
 
-      <div className="mt-6">{body}</div>
+      <div className="mt-4">{body}</div>
     </>
   );
 }
