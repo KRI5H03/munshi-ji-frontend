@@ -86,6 +86,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     response = await fetch(url, {
       method,
       headers,
+      cache: "no-store", // bills and party data are never kept in the browser's cache
       body: body === undefined ? undefined : JSON.stringify(body),
       signal,
     });
