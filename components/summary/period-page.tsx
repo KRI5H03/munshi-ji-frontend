@@ -184,6 +184,10 @@ function Period({ firmId, fy, period }: { firmId: string; fy: string; period: st
             <Switch label="Which bills" options={KINDS} value={q.type} onChange={(t) => url.set({ type: t === "all" ? null : t, page: null })} />
             <OrderToggle value={q.sort} onChange={(o) => url.set({ sort: o === "oldest" ? o : null, page: null })} />
           </div>
+          {/* Ctrl+P prints the screen as it is; only the Print button fetches every bill. */}
+          {!printing.data && total > rows.length && (
+            <p className="print-only mb-2 font-bold">Only the {rows.length} bills on the screen, of {billCount(total)}. Use the Print button for all.</p>
+          )}
           {rows.length === 0 && page > 1 ? (
             <NoSuchPage page={page} firstPageHref={url.href({ page: null })} />
           ) : rows.length === 0 ? (

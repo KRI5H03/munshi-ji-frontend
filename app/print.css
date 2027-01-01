@@ -99,7 +99,8 @@
   .print-only {
     display: block !important;
   }
-  body:has(.print-area) .party-card:not(.print-area) {
+  /* Only a statement on screen: Next keeps pages you left in the document, hidden. */
+  body:has(.print-area:not([style*="display: none"], [style*="display: none"] *)) .party-card:not(.print-area) {
     display: none !important;
   }
   .print-area {
@@ -129,12 +130,17 @@
     border-radius: 0 !important;
     padding: 0 !important;
   }
-  /* A busy month has hundreds of bills: slim rows, about half the paper. */
+  /* Paper cannot scroll: small type and narrow gaps, so six columns of crores fit. Slim rows, because
+     a busy month has hundreds of bills. */
+  .print-flat {
+    overflow: visible !important;
+  }
   .print-flat .statement {
+    font-size: 8pt;
     line-height: 1.25;
   }
   .print-flat .statement :is(td, th) {
-    padding-block: 0.6mm;
+    padding: 0.6mm 1mm;
   }
   .print-area * {
     color: #000 !important;
