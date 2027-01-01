@@ -130,5 +130,69 @@ for (const i of runs) {
       await expect(page.getByRole("table", { name: "Year totals" }).locator("tbody tr td")).toHaveText(["Full year 2026-27", ...total.slice(1)]);
       await expect(page.locator("main")).not.toContainText(/profit/i);
     });
+
+    test("a month: split by GST rate, then its bills; cancelled ones are left out", { tag: GST }, async ({ page }) => {
+      const { april, purchase } = await firmWithBills(page, tag(`SRT${i}`));
+      await page.goto("/summary/2026-27");
+      await page.getByRole("row").filter({ hasText: "April 2026" }).getByRole("cell").nth(2).click(); // anywhere on the row
+      await page.waitForURL("**/summary/2026-27/2026-04");
+      const sales = page.getByRole("table", { name: "Sales by GST rate" });
+      await expect(sales.locator("tbody tr td")).toHaveText(["5%", "3,000.00", "50.00", "50.00", "50.00", "3,150.00"]);
+      await expect(sales.locator("tfoot td")).toHaveText(["Total of 2 bills", "3,000.00", "50.00", "50.00", "50.00", "3,150.00"]);
+      const purchases = page.getByRole("table", { name: "Purchases by GST rate" });
+      await expect(purchases.locator("tbody tr td")).toHaveText(["5%", "400.00", "10.00", "10.00", "0.00", "420.00"]);
+      const bills = page.getByRole("table", { name: "Bills" });
+      await expect(bills.locator("tbody tr")).toHaveCount(3);
+      await expect(bills.locator("tbody tr td:nth-child(7)")).toHaveText(["420.00", "1,050.00", "2,100.00"]); // newest first
+      await page.getByRole("radio", { name: "Purchases" }).click();
+      await expect(bills.locator("tbody tr")).toHaveCount(1);
+      await bills.getByRole("link", { name: purchase.supplierInvoiceNo }).click();
+      await page.waitForURL(`**/purchases/${purchase.id}`);
+      await page.goBack();
+      await expect(page.getByRole("radio", { name: "Purchases" })).toBeChecked();
+      await page.getByRole("radio", { name: "Sales", exact: true }).click();
+      await bills.getByRole("link", { name: april.invoiceNo }).click();
+      await page.waitForURL(`**/bills/${april.id}`);
+      await expect(page.locator(".sheet").first()).toBeVisible();
+
+      // August has one 18% bill; a quarter and the year open the same way.
+      await page.goto("/summary/2026-27?view=quarter");
+      await page.getByRole("link", { name: "July to September 2026" }).click();
+      await expect(sales.locator("tbody tr td")).toHaveText(["18%", "3,000.00", "270.00", "270.00", "0.00", "3,540.00"]);
+      await page.getByRole("link", { name: /^Back to/ }).click();
+      await expect(page.getByRole("radio", { name: "Quarter" })).toBeChecked();
+    });
+
+    test("20 bills a page; Back, Esc and the browser's Back return to the same page", { tag: ["@summary", "@paging"] }, async ({ page }) => {
+      const { sell } = await firmWithBills(page, tag(`SPG${i}`));
+      for (let k = 0; k < 23; k++) await sell("2026-09-05", 100 + k);
+      await page.goto("/summary/2026-27/2026-09");
+      const rows = page.getByRole("table", { name: "Bills" }).locator("tbody tr");
+      await expect(rows).toHaveCount(20);
+      await page.getByRole("radio", { name: "Oldest first" }).click();
+      await page.getByRole("link", { name: "Page 2" }).click();
+      await expect(rows).toHaveCount(3);
+      const here = page.url();
+      expect(here).toContain("sort=oldest");
+      const second = (await rows.nth(1).textContent())!;
+      const back = [
+        () => page.getByRole("link", { name: "Back to bills" }).click(),
+        () => page.keyboard.press("Escape"),
+        () => page.goBack(),
+      ];
+      for (const goBack of back) {
+        await rows.nth(1).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.locator(".sheet").first()).toBeVisible();
+        await goBack();
+        await expect(page).toHaveURL(here);
+        await expect(rows).toHaveCount(3);
+        await expect(rows.nth(1)).toHaveText(second);
+      }
+      // The arrow goes on from the row that was opened.
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+      await page.keyboard.press("ArrowDown");
+      await expect(rows.nth(1)).toBeFocused();
+    });
   });
 }

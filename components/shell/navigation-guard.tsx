@@ -105,6 +105,11 @@ export function useConfirmLeave() {
   return useGuard().confirmLeave;
 }
 
+/** Whether a form on the page has unsaved changes, asked at the moment of a click. */
+export function useIsBlocked() {
+  return useGuard().isBlocked;
+}
+
 /** A Link that asks before leaving a form with unsaved changes. Use it for every link in the app shell and forms. */
 export function GuardedLink({ onNavigate, ...props }: React.ComponentProps<typeof Link>) {
   const router = useRouter();
