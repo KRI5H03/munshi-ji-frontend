@@ -10,7 +10,16 @@ export const MAX_LINES = 50;
 const MAX_QTY = 100_000;
 const MAX_RATE = 100_000_000; // paise per piece (₹10,00,000)
 
-export type BillLineValues = { key: string; item: Item; qty: string; rate: string };
+export type BillLineValues = {
+  key: string;
+  item: Item;
+  qty: string;
+  rate: string;
+  /** The user typed in the rate box: nothing else may change it any more. */
+  rateTyped?: boolean;
+  /** Date of the bill the rate was filled in from. Only while the rate is untouched. */
+  lastRateOn?: string;
+};
 
 export type BillFormValues = {
   date: string;

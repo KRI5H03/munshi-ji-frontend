@@ -12,7 +12,7 @@ import { useTrackStock } from "@/hooks/use-track-stock";
 import { listItems } from "@/lib/api/items";
 import { parseQty, parseRupees } from "@/lib/bill/parse";
 import { itemMeta, itemText } from "@/lib/item";
-import { formatBp, formatPaise } from "@/lib/money";
+import { formatBp, formatDate, formatPaise } from "@/lib/money";
 import { keys } from "@/lib/query";
 import type { BillLineValues } from "@/lib/schemas/sale";
 import { stateName } from "@/lib/states";
@@ -98,39 +98,64 @@ export function ChosenParty({
   );
 }
 
+/** "ram  traders" typed for RAM TRADERS is the same name. */
+export function sameText(a: string, b: string) {
+  const plain = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+  return plain(a) === plain(b);
+}
+
 export function newLineKey() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random()}`;
 }
 
-/** Enter moves to the next field instead of submitting, like Busy and Tally. */
-export function moveToNextField(event: React.KeyboardEvent<HTMLFormElement>) {
+/**
+ * Enter moves to the next field instead of submitting, like Busy and Tally. After the last field it
+ * goes to the save button, or with `stopAtButton` stays where it is, so that Enter alone never saves.
+ */
+export function moveToNextField(event: React.KeyboardEvent<HTMLFormElement>, { stopAtButton = false } = {}) {
   if (event.key !== "Enter" || event.defaultPrevented || event.nativeEvent.isComposing) return;
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
   const target = event.target;
-  if (!(target instanceof HTMLInputElement) || ["checkbox", "radio", "submit", "button"].includes(target.type)) return;
+  const typing = target instanceof HTMLInputElement && !["checkbox", "submit", "button"].includes(target.type);
+  if (!typing && !(target instanceof HTMLSelectElement)) return;
   event.preventDefault();
   const fields = [
     ...event.currentTarget.querySelectorAll<HTMLElement>(
-      "input:not([type=hidden]):not([disabled]):not([readonly]), select:not([disabled]), button[type=submit]",
+      `input:not([type=hidden]):not([disabled]):not([readonly]), select:not([disabled])${stopAtButton ? "" : ", button[type=submit]"}`,
     ),
   ].filter((el) => el.checkVisibility());
   fields[fields.indexOf(target) + 1]?.focus();
 }
 
-/** Ctrl+S (Cmd+S on a Mac) submits the form. */
-export function useSaveShortcut(formRef: React.RefObject<HTMLFormElement | null>) {
+/** The key itself, also on a Hindi keyboard, where Ctrl+S arrives as another letter. */
+const latinKey = (e: KeyboardEvent) => (/^[a-z]$/i.test(e.key) ? e.key : e.code.replace(/^Key/, "")).toLowerCase();
+
+/**
+ * Ctrl+S (Cmd+S on a Mac) presses the form's save button. With `print`, Ctrl+P presses "Save and print",
+ * and the browser's own print of the page never opens. While a popup is open, Ctrl+S saves the popup.
+ */
+export function useSaveShortcut(formRef: React.RefObject<HTMLFormElement | null>, { print = false } = {}) {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "s") {
-        event.preventDefault();
-        formRef.current?.requestSubmit();
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const key = latinKey(event);
+      if (key !== "s" && !(print && key === "p")) return;
+      event.preventDefault();
+      if (event.repeat) return; // a key held down is one press
+      const dialog = document.querySelector("dialog[open]");
+      if (dialog) {
+        if (key === "s") dialog.querySelector("form")?.requestSubmit();
+        return;
       }
+      const form = formRef.current;
+      const button = form?.querySelector<HTMLButtonElement>(`button[type=submit][value=${key === "p" ? "print" : "save"}]`);
+      if (button && !button.disabled) form?.requestSubmit(button);
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [formRef]);
+  }, [formRef, print]);
 }
 
 /** The items card: one row per line (pieces, rate, amount, GST rate) and an item search to add another. */
@@ -144,6 +169,8 @@ export function ItemLines({
   lineGst,
   onRemove,
   onAdd,
+  onAddNew,
+  searchKey,
   addError,
   canPickOutOfStock,
   removeLabel,
@@ -159,6 +186,10 @@ export function ItemLines({
   lineGst: (index: number) => number | undefined;
   onRemove: (index: number) => void;
   onAdd: (item: Item) => void;
+  /** "Add <typed name>" was chosen: no item has this name. */
+  onAddNew: (name: string) => void;
+  /** Change it to empty the search box. */
+  searchKey: number;
   addError?: string;
   /** A purchase brings stock in, so an item with none left can still be picked. */
   canPickOutOfStock: boolean;
@@ -187,9 +218,9 @@ export function ItemLines({
 
       <ol>
         {fields.map((field, index) => {
-          const line = lines[index] ?? { qty: "", rate: "" };
-          const qty = parseQty(line.qty);
-          const rate = parseRupees(line.rate);
+          const line: Partial<BillLineValues> = lines[index] ?? {};
+          const qty = parseQty(line.qty ?? "");
+          const rate = parseRupees(line.rate ?? "");
           const amount = qty !== null && rate !== null ? qty * rate : null;
           const { qty: qtyError, rate: rateError } = lineErrors(index);
           const gst = lineGst(index);
@@ -227,6 +258,10 @@ export function ItemLines({
                 placeholder="0.00"
                 inputClassName="num text-right @xl:h-9 @xl:px-2"
                 error={rateError}
+                hint={line.lastRateOn && `Last rate, ${formatDate(line.lastRateOn)}`}
+                hintClassName="mt-1 text-right text-xs/4"
+                // Typing replaces the rate that was filled in.
+                onFocus={(event) => event.currentTarget.select()}
                 {...registerLine(index, "rate")}
               />
               <div className="order-last col-span-3 text-right @xl:order-none @xl:col-span-1 @xl:pt-0.5">
@@ -253,6 +288,7 @@ export function ItemLines({
       <div className="p-4">
         {fields.length < maxLines ? (
           <SearchSelect<Item>
+            key={searchKey}
             label={fields.length ? "Add another item" : "Add item"}
             placeholder="Search item by name or design no."
             enabled
@@ -263,7 +299,11 @@ export function ItemLines({
             isDisabled={canPickOutOfStock || !trackStock ? undefined : (i) => i.stockQty <= 0}
             renderOption={(i) => <ItemOption item={i} />}
             onSelect={onAdd}
-            emptyText={(s) => (s ? `No item matches “${s}”` : "No items yet. Add one under Items.")}
+            emptyText={(s) => (s ? `No item matches “${s}”` : "No items yet. Type a name to add one.")}
+            add={{
+              isSame: (i, text) => sameText(i.description, text) || sameText(i.designNo ?? "", text),
+              onAdd: onAddNew,
+            }}
             error={addError}
             inputClassName="border-dashed"
             id={ADD_ITEM_ID}

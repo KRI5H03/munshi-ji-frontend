@@ -1,8 +1,10 @@
-import { Card, btnPrimary } from "@/components/ui/kit";
+import { Card, btnOutline, btnPrimary } from "@/components/ui/kit";
 import { amountInWords } from "@/lib/amount-in-words";
 import type { BillPreview } from "@/lib/bill/calc";
 import { formatBp, formatPercentMilli, formatRupees, formatSigned } from "@/lib/money";
 import { cn } from "@/lib/utils";
+
+const kbd = "ml-2 hidden rounded border px-1.5 font-sans text-sm font-medium sm:inline";
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -22,9 +24,10 @@ export function TotalsPanel({
   incompleteLines,
   saving,
   shortcut,
+  printShortcut,
   error,
   saveLabel = "Save bill",
-  note = "Saving gives the bill its number and opens it for printing. The saved bill shows the final figures.",
+  note = "Saving gives the bill its number and opens the next blank bill.",
   afterTotal,
   emptyText,
   incompleteText,
@@ -36,6 +39,8 @@ export function TotalsPanel({
   incompleteLines: number;
   saving: boolean;
   shortcut: string;
+  /** Given on a sale bill: adds the "Save and print" button. */
+  printShortcut?: string;
   error: React.ReactNode;
   saveLabel?: string;
   /** The line under the save button. */
@@ -107,14 +112,16 @@ export function TotalsPanel({
 
       {error}
 
-      <button type="submit" disabled={saving} className={cn(btnPrimary, "mt-6 h-14 w-full text-lg")}>
+      <button type="submit" value="save" disabled={saving} className={cn(btnPrimary, "mt-6 h-14 w-full text-lg")}>
         {saving ? "Saving" : saveLabel}
-        {!saving && (
-          <kbd className="ml-2 hidden rounded sm:inline border border-primary-foreground/40 px-1.5 font-sans text-sm font-medium">
-            {shortcut}
-          </kbd>
-        )}
+        {!saving && <kbd className={cn(kbd, "border-primary-foreground/40")}>{shortcut}</kbd>}
       </button>
+      {printShortcut && (
+        <button type="submit" value="print" disabled={saving} className={cn(btnOutline, "mt-3 h-14 w-full text-lg")}>
+          Save and print
+          <kbd className={cn(kbd, "border-input")}>{printShortcut}</kbd>
+        </button>
+      )}
       <p className="mt-3 text-muted-foreground">{note}</p>
     </Card>
   );

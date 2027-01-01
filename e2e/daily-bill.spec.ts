@@ -1,7 +1,7 @@
 // The agreed check bill, typed on the screen: five lines of the same item, two discounts.
 import { expect, test } from "@playwright/test";
 import { makeContact, ownFirm, tag } from "./api";
-import { choose, liveTotal } from "./pages";
+import { choose, lastBill, liveTotal, saveBill } from "./pages";
 import { runs } from "./repeat";
 
 for (const i of runs) {
@@ -21,9 +21,10 @@ for (const i of runs) {
     await page.getByLabel("Discount 2 (%)").fill("4.762");
     await expect(page.locator("main")).toContainText("1,02,514.18");
     expect(await liveTotal(page)).toBe(10764000);
-    await page.getByRole("button", { name: /Save bill/ }).click();
-    await page.waitForURL(/\/bills\/[0-9a-f-]{36}$/);
-    const { invoice } = await api.get<{ invoice: { taxable: number; grandTotal: number } }>(`/sales/${page.url().split("/").at(-1)}`);
+    const { id } = await saveBill(page);
+    await lastBill(page).getByRole("link", { name: "Open bill" }).click();
+    await page.waitForURL(`**/bills/${id}`);
+    const { invoice } = await api.get<{ invoice: { taxable: number; grandTotal: number } }>(`/sales/${id}`);
     expect([invoice.taxable, invoice.grandTotal]).toEqual([10251418, 10764000]);
     await expect(page.locator(".sheet").first()).toContainText("1,07,640.00");
   });

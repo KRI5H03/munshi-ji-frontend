@@ -66,9 +66,11 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   const headers = new Headers();
   if (body !== undefined) headers.set("Content-Type", "application/json");
 
+  let sentToken: string | undefined;
   if (access !== "none") {
     const session = getSession();
     if (!session) throw new ApiError(401, "UNAUTHENTICATED", "Please log in again.");
+    sentToken = session.token;
     headers.set("Authorization", `Bearer ${session.token}`);
     if (access === "firm") {
       if (!session.businessId) throw new ApiError(400, "BUSINESS_REQUIRED", "Choose a firm first.");
@@ -107,7 +109,8 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   if (!response.ok) {
     const error = toApiError(response.status, payload);
     // The screens react to the session changing: no session -> login, no firm -> firm picker.
-    if (access !== "none" && error.status === 401) clearSession();
+    // Not when the token was replaced while this request was on its way (a password change).
+    if (access !== "none" && error.status === 401 && getSession()?.token === sentToken) clearSession();
     if (error.code === "BUSINESS_REQUIRED") clearBusiness();
     throw error;
   }

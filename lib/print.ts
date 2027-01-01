@@ -37,3 +37,6 @@ export function totalQuantity(lines: InvoiceLine[]): string {
   const unit = units.size === 1 ? ` ${formatUnit(lines[0].unit)}` : "";
   return `${formatQty(total)}${unit}`;
 }
+
+/** The page title while a bill prints: it becomes the file name when "Save as PDF" is chosen. */
+export const printTitle = (invoiceNo: string) => `Bill ${invoiceNo.replace("/", "-")} — Munshi Ji`;

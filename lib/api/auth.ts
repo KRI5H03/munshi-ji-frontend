@@ -10,3 +10,8 @@ export function login(body: LoginInput): Promise<LoginResponse> {
 export function me(signal?: AbortSignal): Promise<{ userId: string }> {
   return api<{ userId: string }>("/auth/me", { access: "user", signal });
 }
+
+/** Every older login of this user stops working; the answer holds a new token for this device. */
+export function changePassword(body: { currentPassword: string; newPassword: string }): Promise<{ token: string }> {
+  return api<{ token: string }>("/auth/change-password", { method: "POST", body, access: "user" });
+}

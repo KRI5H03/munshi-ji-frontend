@@ -87,6 +87,12 @@ export function saveLogin(res: LoginResponse) {
   });
 }
 
+/** After a password change: the same login and firm, with the new token. */
+export function replaceToken(token: string) {
+  const session = read();
+  if (session) write({ ...session, token });
+}
+
 export function chooseBusiness(businessId: string) {
   const session = read();
   if (session) write({ ...session, businessId });

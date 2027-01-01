@@ -1,11 +1,18 @@
 import { api } from "@/lib/api/client";
 import { formatRupees } from "@/lib/money";
+import { PICKER_SIZE } from "@/lib/paging";
 import type { Contact, ContactType, ContactUsage } from "@/lib/types";
 
 /** For the party pickers: the first 50 parties A to Z that match `search` (name or city). */
 export async function listContacts(search: string, signal?: AbortSignal): Promise<Contact[]> {
-  const res = await api<{ contacts: Contact[] }>("/contacts", { query: { q: search || undefined }, signal });
+  const res = await api<{ contacts: Contact[] }>("/contacts", { query: { q: search || undefined, pageSize: String(PICKER_SIZE) }, signal });
   return res.contacts;
+}
+
+/** For the Customer box of a bill: the same, but only parties that can be billed, so no supplier takes a place. */
+export async function listCustomers(search: string, signal?: AbortSignal): Promise<Contact[]> {
+  const query = { q: search || undefined, type: "customers", pageSize: String(PICKER_SIZE) };
+  return (await api<{ contacts: Contact[] }>("/contacts", { query, signal })).contacts;
 }
 
 export function canBeBilled(contact: Contact): boolean {

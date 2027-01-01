@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { Api, fakeGstin, makeContact, makeItem, stockOf, tag } from "./api";
-import { choose, liveTotal } from "./pages";
+import { choose, liveTotal, saveBill } from "./pages";
 import { runs } from "./repeat";
 
 const DISCOUNTS: [string, string][] = [["", ""], ["10", ""], ["10", "4.762"]];
@@ -32,9 +32,7 @@ for (const i of runs) {
       await expect(page.getByText(kind === 1 ? /^IGST/ : /^CGST/).first()).toBeVisible();
 
       const shown = await liveTotal(page);
-      await page.getByRole("button", { name: /Save bill/ }).click();
-      await page.waitForURL(/\/bills\/[0-9a-f-]{36}$/);
-      const id = page.url().split("/").at(-1)!;
+      const { id } = await saveBill(page);
       const saved = await api.get<{ invoice: { grandTotal: number; igst: number; cgst: number } }>(`/sales/${id}`);
 
       expect(saved.invoice.grandTotal).toBe(shown);

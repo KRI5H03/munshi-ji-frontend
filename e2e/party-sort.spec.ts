@@ -10,8 +10,8 @@ for (const i of runs) {
       const t = tag(`SORT${i}`);
       const api = await ownFirm(page, `${t} FIRM`);
       const item = await makeItem(api, `${t} KURTA`, 1000);
-      // 52 parties, so the list has 2 pages of 50. ZED and YAK sort last by name.
-      const plain = Array.from({ length: 49 }, (_, k) => ({ name: `P${String(k).padStart(2, "0")}`, contactType: "customer" }));
+      // 22 parties, so the list has 2 pages of 20. ZED and YAK sort last by name.
+      const plain = Array.from({ length: 19 }, (_, k) => ({ name: `P${String(k).padStart(2, "0")}`, contactType: "customer" }));
       const made: Record<string, string> = {};
       for (const p of [...plain, { name: "XAN", contactType: "supplier" }, { name: "YAK", contactType: "customer" }, { name: "ZED", contactType: "customer" }]) {
         made[p.name] = (await makeContact(api, { ...p, city: "Agra", stateCode: "09" })).id;
@@ -27,7 +27,7 @@ for (const i of runs) {
       await page.goto("/customers");
       const rows = page.locator("table tbody tr");
       const sort = page.getByLabel("Sort by");
-      await expect(rows).toHaveCount(50);
+      await expect(rows).toHaveCount(20);
       await expect(rows.first()).toContainText("P00");
 
       await sort.selectOption("Most bills this month");
@@ -45,12 +45,12 @@ for (const i of runs) {
       await page.getByRole("navigation", { name: "Customers pages" }).getByRole("link", { name: "Page 2" }).click();
       await expect(page).toHaveURL(/sort=owes_us/);
       await expect(rows).toHaveCount(2);
-      await expect(rows.nth(0)).toContainText("P48");
+      await expect(rows.nth(0)).toContainText("P18");
       await expect(rows.nth(1)).toContainText("XAN");
 
       // Choosing another sort goes back to page 1.
       await sort.selectOption("We owe most");
-      await expect(rows).toHaveCount(50);
+      await expect(rows).toHaveCount(20);
       await expect(rows.nth(0)).toContainText("XAN");
       await expect(rows.nth(0)).toContainText("We owe ₹500.00");
       await page.reload();

@@ -33,11 +33,21 @@ export type CreateSaleBody = {
   transport?: string;
   vehicleNo?: string;
   station?: string;
+  /** Made once per form: the same form sent twice is one bill. */
+  saveKey?: string;
 };
 
 export async function createSale(body: CreateSaleBody): Promise<Invoice> {
   const res = await api<{ invoice: Invoice }>("/sales", { method: "POST", body });
   return res.invoice;
+}
+
+export type LastRate = { itemId: string; rate: number; date: string };
+
+/** GET /api/sales/last-rates: what this customer last paid for each item. Never bought: not in the answer. */
+export async function lastRates(customerId: string, itemIds: string[]): Promise<LastRate[]> {
+  const query = { customerId, itemIds: [...new Set(itemIds)].join(",") };
+  return (await api<{ rates: LastRate[] }>("/sales/last-rates", { query })).rates;
 }
 
 /** GET /api/sales/:id: everything needed to show or print one bill. */
