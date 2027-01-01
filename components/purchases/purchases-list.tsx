@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { PartyLink } from "@/components/customers/party-link";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
+import { openedRow } from "@/lib/opened-row";
 import { Card, PageHeader, btnOutline, btnPrimary, btnRow, tableCls } from "@/components/ui/kit";
 import { OpenRow } from "@/components/ui/open-row";
 import { ListError, ListMessage, ListPlaceholder, ListSearch, NoSuchPage } from "@/components/ui/list-states";
@@ -91,7 +92,7 @@ function PurchaseCards({ purchases }: { purchases: PurchaseRow[] }) {
             <PartyLink id={p.billedToContactId} name={p.billedToName} className="relative z-10 min-w-0 text-lg font-bold" />
             <Amount purchase={p} className="text-lg" />
           </span>
-          <GuardedLink data-card href={`/purchases/${p.id}`} className="num mt-1 block outline-none after:absolute after:inset-0">
+          <GuardedLink data-card href={`/purchases/${p.id}`} onNavigate={() => openedRow.set(`/purchases/${p.id}`)} className="num mt-1 block outline-none after:absolute after:inset-0">
             Bill {p.supplierInvoiceNo}
           </GuardedLink>
           <span className="mt-1 flex items-center justify-between gap-3">

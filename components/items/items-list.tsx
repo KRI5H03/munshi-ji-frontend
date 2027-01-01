@@ -6,6 +6,7 @@ import { AdjustStockButton } from "@/components/items/adjust-stock";
 import { StockText } from "@/components/items/stock-badge";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
+import { openedRow } from "@/lib/opened-row";
 import { Card, PageHeader, btnOutline, btnPrimary, btnRow, tableCls } from "@/components/ui/kit";
 import { OpenRow } from "@/components/ui/open-row";
 import { ListError, ListMessage, ListPlaceholder, ListSearch, NoSuchPage } from "@/components/ui/list-states";
@@ -74,7 +75,7 @@ function ItemCards({ firmId, items }: { firmId: string; items: Item[] }) {
       {items.map((i) => (
         <li key={i.id} className="rounded-xl border border-border bg-card">
           <GuardedLink
-            href={`/items/${i.id}`}
+            href={`/items/${i.id}`} onNavigate={() => openedRow.set(`/items/${i.id}`)}
             aria-label={`Edit ${itemText(i, false)}`}
             className="block rounded-t-xl p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >

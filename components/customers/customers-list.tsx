@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { PrimaryAction } from "@/components/shell/list-actions";
 import { GuardedLink } from "@/components/shell/navigation-guard";
+import { openedRow } from "@/lib/opened-row";
 import { Card, PageHeader, btnOutline, btnPrimary, selectCls, tableCls } from "@/components/ui/kit";
 import { OpenRow } from "@/components/ui/open-row";
 import { ListError, ListMessage, ListPlaceholder, ListSearch, NoSuchPage } from "@/components/ui/list-states";
@@ -158,7 +159,7 @@ function ContactCards({ contacts }: { contacts: ContactWithDues[] }) {
       {contacts.map((c) => (
         <li key={c.id}>
           <GuardedLink
-            href={`/customers/${c.id}`}
+            href={`/customers/${c.id}`} onNavigate={() => openedRow.set(`/customers/${c.id}`)}
             className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <span>

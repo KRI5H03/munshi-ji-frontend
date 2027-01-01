@@ -417,5 +417,47 @@ for (const i of runs) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390);
       }
     });
+
+    test("a receipt saved with F6 on top of Summary shows at once", { tag: ["@summary", "@payments"] }, async ({ page }) => {
+      const { customer } = await firmWithBills(page, tag(`SF6${i}`));
+      const today = new Date(Date.now() + 5.5 * 3600_000); // India
+      const start = today.getUTCFullYear() - (today.getUTCMonth() < 3 ? 1 : 0);
+      await page.goto(`/summary/${start}-${String(start + 1).slice(2)}`);
+      const row = page.getByRole("table", { name: "Month totals" }).locator("tbody tr").nth((today.getUTCMonth() + 9) % 12);
+      await expect(row).toBeVisible();
+      await expect(row).not.toContainText("123.00");
+      await page.keyboard.press("F6");
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("combobox", { name: "Customer" }).pressSequentially(customer.name);
+      await dialog.getByRole("option").filter({ hasText: customer.name }).click();
+      await dialog.getByLabel("Amount received (₹)").fill("123");
+      await dialog.getByRole("button", { name: "Save receipt" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(row).toContainText("123.00");
+    });
+
+    test("phone: Back from a tapped card returns to that list, not an older page", { tag: ["@summary"] }, async ({ page }) => {
+      const { april, purchase, customer, api } = await firmWithBills(page, tag(`SPB${i}`));
+      const { item } = await api.post<{ item: { id: string } }>("/items", { description: "CARD ITEM", hsnCode: "62114290", unit: "PCS" });
+      await page.setViewportSize({ width: 390, height: 800 });
+      const back = page.getByRole("link", { name: /^Back to/ });
+      await page.goto("/summary/2026-27/2026-04");
+      await page.getByRole("link", { name: april.invoiceNo, exact: true }).click();
+      await page.waitForURL(`**/bills/${april.id}`);
+      await back.click();
+      await page.waitForURL("**/summary/2026-27/2026-04");
+      for (const [list, path] of [
+        ["/bills?sort=oldest", `/bills/${april.id}`],
+        ["/purchases?sort=oldest", `/purchases/${purchase.id}`],
+        ["/customers?sort=bills", `/customers/${customer.id}`],
+        ["/items?q=CARD", `/items/${item.id}`],
+      ] as const) {
+        await page.goto(list);
+        await page.locator(`ul a[href="${path}"]`).first().click();
+        await page.waitForURL(`**${path}`);
+        await back.click();
+        await expect(page).toHaveURL(new RegExp(`${list.replace("?", "\\?")}$`));
+      }
+    });
   });
 }
