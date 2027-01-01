@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui/kit";
 
 export const metadata = { title: "New bill — Munshi Ji" };
 
-// After saving, a new bill opens its print page (/bills/[id]).
+// After saving, the next blank bill opens here.
 export default function NewBillPage() {
   return (
     <>

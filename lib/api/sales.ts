@@ -33,6 +33,8 @@ export type CreateSaleBody = {
   transport?: string;
   vehicleNo?: string;
   station?: string;
+  /** Made once per form: the same form sent twice is one bill. */
+  saveKey?: string;
 };
 
 export async function createSale(body: CreateSaleBody): Promise<Invoice> {

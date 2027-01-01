@@ -1,7 +1,7 @@
 // Firm settings for daily use: Track stock, banks, and items without a design number.
 import { expect, test } from "@playwright/test";
 import { makeContact, ownFirm, tag } from "./api";
-import { choose } from "./pages";
+import { choose, saveBill } from "./pages";
 import { runs } from "./repeat";
 
 for (const i of runs) {
@@ -33,8 +33,8 @@ for (const i of runs) {
       await page.getByRole("textbox", { name: "Pieces, line 1" }).fill("5");
       await page.getByRole("textbox", { name: "Rate in rupees, line 1" }).fill("1000");
       await expect(page.locator("main")).not.toContainText(/stock/i);
-      await page.getByRole("button", { name: /Save bill/ }).click();
-      await page.waitForURL(/\/bills\/[0-9a-f-]{36}$/);
+      const { id } = await saveBill(page);
+      await page.goto(`/bills/${id}`);
       // Blank design number prints as blank.
       await expect(page.locator(".sheet").first()).toContainText(`${t} KURTA`);
       await expect(page.locator(".sheet").first()).not.toContainText(/null|undefined/);

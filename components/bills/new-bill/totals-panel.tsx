@@ -24,7 +24,7 @@ export function TotalsPanel({
   shortcut,
   error,
   saveLabel = "Save bill",
-  note = "Saving gives the bill its number and opens it for printing. The saved bill shows the final figures.",
+  note = "Saving gives the bill its number and opens the next blank bill.",
   afterTotal,
   emptyText,
   incompleteText,

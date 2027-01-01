@@ -66,3 +66,14 @@ export async function savePurchase(page: Page, billNo: string): Promise<string> 
   await page.waitForURL(/\/purchases\/[0-9a-f-]{36}$/);
   return page.url().split("/").at(-1)!;
 }
+
+/** Presses `how` (the Save bill button, or a key) and returns the saved bill. New bill stays open, blank again. */
+export async function saveBill(page: Page, how: () => Promise<void> = () => page.getByRole("button", { name: /^Save bill/ }).click()) {
+  const [reply] = await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/sales") && r.request().method() === "POST"), how()]);
+  const { invoice } = (await reply.json()) as { invoice: { id: string; invoiceNo: string; grandTotal: number } };
+  await expect(lastBill(page)).toContainText(invoice.invoiceNo);
+  return invoice;
+}
+
+/** The line above a blank bill about the one just saved. */
+export const lastBill = (page: Page) => page.getByRole("status", { name: "Last bill" });

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
@@ -27,7 +26,7 @@ import { canBeBilled, listContacts } from "@/lib/api/contacts";
 import { applyFieldErrors } from "@/lib/api/form-errors";
 import { createSale } from "@/lib/api/sales";
 import { livePreview } from "@/lib/bill/live-preview";
-import { formatRupees, todayIso } from "@/lib/money";
+import { formatRupees } from "@/lib/money";
 import { keys } from "@/lib/query";
 import {
   MAX_LINES,
@@ -38,16 +37,34 @@ import {
   toCreateSaleBody,
   type BillFormValues,
 } from "@/lib/schemas/sale";
-import type { Contact, Item } from "@/lib/types";
+import type { Contact, Invoice, Item } from "@/lib/types";
+import { newUuid } from "@/lib/uuid";
 
-export function NewBillForm({ firmId, onFinished }: { firmId: string; onFinished: () => void }) {
-  const router = useRouter();
+export function NewBillForm({
+  firmId,
+  startDate,
+  afterSave,
+  onDirty,
+  onSaved,
+}: {
+  firmId: string;
+  startDate: string;
+  /** This blank bill follows one saved just now. */
+  afterSave: boolean;
+  /** Told when something is typed (true), and when it is thrown away (false). */
+  onDirty: (dirty: boolean) => void;
+  /** The bill is saved: the parent puts a blank form here. */
+  onSaved: (invoice: Invoice) => void;
+}) {
   const queryClient = useQueryClient();
   const formRef = useRef<HTMLFormElement>(null);
   const customerSearchRef = useRef<HTMLInputElement>(null);
   const shippingRef = useRef<HTMLDetailsElement>(null);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  // Set at once, before any redraw: a second key press in the same moment finds it taken.
+  const saving = useRef(false);
+  // The server saves one bill per key, so a save sent again after a lost reply is not a second bill.
+  const [saveKey] = useState(newUuid);
   const isMac = useMemo(() => /Mac|iPhone|iPad/.test(navigator.userAgent), []);
 
   const profile = useQuery({
@@ -60,7 +77,7 @@ export function NewBillForm({ firmId, onFinished }: { firmId: string; onFinished
   const form = useForm<BillFormValues>({
     resolver: zodResolver(billSchemaFor(trackStock)),
     defaultValues: {
-      date: todayIso(),
+      date: startDate,
       billedTo: null,
       shippedTo: null,
       lines: [],
@@ -76,7 +93,10 @@ export function NewBillForm({ firmId, onFinished }: { firmId: string; onFinished
   const lines = useFieldArray({ control, name: "lines" });
   const values = useWatch({ control }) as BillFormValues;
 
-  useUnsavedChanges(isDirty && !saved, onFinished);
+  useUnsavedChanges(isDirty, () => onDirty(false));
+  useEffect(() => {
+    onDirty(isDirty);
+  }, [isDirty, onDirty]);
 
   // Each time the page is shown with no customer yet, start in the customer search.
   // (Effects run again when Next.js shows a hidden page; autoFocus does not.)
@@ -98,17 +118,16 @@ export function NewBillForm({ firmId, onFinished }: { firmId: string; onFinished
   const save = useMutation({
     mutationFn: createSale,
     onSuccess: (invoice) => {
-      setSaved(true);
-      onFinished();
       // The list and today's totals change, and so does the stock of every item sold.
       void queryClient.invalidateQueries({ queryKey: keys.sales(firmId) });
       void queryClient.invalidateQueries({ queryKey: keys.items(firmId) });
       void queryClient.invalidateQueries({ queryKey: keys.accounts(firmId) });
       void queryClient.invalidateQueries({ queryKey: keys.contacts(firmId) });
       toast.success(`Bill ${invoice.invoiceNo} saved, ${formatRupees(invoice.grandTotal)}`);
-      router.push(`/bills/${invoice.id}`);
+      onSaved(invoice);
     },
     onError: (error) => {
+      saving.current = false;
       const placed = applyFieldErrors(error, setError, (field) => billFieldFor(field) as Path<BillFormValues>);
       if (placed) return;
       if (isApiError(error) && error.code === "INSUFFICIENT_STOCK") {
@@ -144,18 +163,30 @@ export function NewBillForm({ firmId, onFinished }: { firmId: string; onFinished
 
   const firm = profile.data;
 
+  function submit(event: React.SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    // One press too many after a save: nothing is typed yet, so there is nothing to complain about.
+    if (afterSave && !isDirty) {
+      customerSearchRef.current?.focus();
+      return;
+    }
+    void form.handleSubmit(
+      (v) => {
+        if (saving.current) return;
+        saving.current = true;
+        setServerError(null);
+        save.mutate({ ...toCreateSaleBody(v), saveKey });
+      },
+      () => setServerError(null),
+    )(event);
+  }
+
   return (
     <form
       ref={formRef}
       noValidate
       onKeyDown={moveToNextField}
-      onSubmit={form.handleSubmit(
-        (v) => {
-          setServerError(null);
-          save.mutate(toCreateSaleBody(v));
-        },
-        () => setServerError(null),
-      )}
+      onSubmit={submit}
       className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]"
     >
       <div className="grid min-w-0 gap-6">
@@ -294,7 +325,7 @@ export function NewBillForm({ firmId, onFinished }: { firmId: string; onFinished
         hasLines={lines.fields.length > 0}
         dateHasNoRule={dateHasNoRule}
         incompleteLines={lines.fields.length - completeLines}
-        saving={save.isPending || saved}
+        saving={save.isPending}
         shortcut={isMac ? "⌘S" : "Ctrl+S"}
         error={
           serverError && (
