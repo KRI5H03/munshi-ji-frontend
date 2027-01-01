@@ -214,17 +214,6 @@ export function CustomerForm({
           error={errors.pan?.message}
           {...register("pan")}
         />
-        <Field
-          label="Aadhaar (optional)"
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={14}
-          inputClassName="num"
-          placeholder={saved?.aadhaarEncrypted ? "Saved. Type a new one to replace it." : "12 digits"}
-          hint={saved?.aadhaarEncrypted ? "An Aadhaar number is saved. It is not shown here." : undefined}
-          error={errors.aadhaar?.message}
-          {...register("aadhaar")}
-        />
       </Card>
 
       {serverError && (

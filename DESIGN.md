@@ -23,13 +23,12 @@ No tab bars. The whole menu is one list in `components/shell/nav.ts`. Adding Pay
 ### 2. Printed bill follows the Busy layout
 
 `components/bills/print/print-sheet.tsx`, one A4 page per copy (Original Copy, Duplicate Copy, Triplicate Copy):
-GSTIN and copy name on top, centred TAX INVOICE and firm block, invoice and transport columns, Billed to and Shipped to with PAN, mobile, Aadhaar and GSTIN/UIN, the items box (S.N., Description of Goods, HSN/SAC, D. No., Qty., Unit, Price, Amount) with the discount, tax and round-off lines inside it, Grand Total with total pieces, tax summary by rate, amount in words, bank details on one row, then terms from "E.& O.E.", Receiver's Signature and "For FIRM".
+GSTIN and copy name on top, centred TAX INVOICE and firm block, invoice and transport columns, Billed to and Shipped to with PAN, mobile and GSTIN/UIN, the items box (S.N., Description of Goods, HSN/SAC, D. No., Qty., Unit, Price, Amount) with the discount, tax and round-off lines inside it, Grand Total with total pieces, tax summary by rate, amount in words, bank details on one row, then terms from "E.& O.E.", Receiver's Signature and "For FIRM".
 
 ## Things that are not in the API (my calls)
 
 - Firm picker shows name and role only. Login does not return a GSTIN.
 - The firm list is only returned by login, so it is kept in the browser with the token.
-- "Party Aadhaar No" prints blank. The API returns the Aadhaar number only in encrypted form.
 - When no ship-to party is saved, "Shipped to" repeats the billed-to party, as Busy does.
 - "Next bill number" from the reference is dropped. No route gives it.
 - "Low stock" is a frontend-only rule: 10 or fewer.
@@ -68,7 +67,6 @@ All screens are built for real: login and firm picker, app shell, bills list, ne
 - List at `/customers`, Add at `/customers/new`, the party page at `/customers/[id]`, Edit at `/customers/[id]/edit`. "Add supplier" opens `/customers/new?type=supplier` with Supplier picked. All / Customers / Suppliers filters the list on the server ("Both" shows in each). Delete sits at the bottom of Edit, behind "Delete NAME?". It is a soft delete; old bills keep the party's details.
 - A valid GSTIN sets the state (the State box locks and says so); without a GSTIN the state must be chosen.
 - The API cannot empty a field once it has a value, so emptying one says "PAN cannot be emptied once saved" instead of being silently ignored.
-- The Aadhaar number is never shown back (the API only returns it in stored form). Edit says one is saved and lets you type a new one.
 - Edit sends only the fields that changed. After saving, Edit goes back to the party page; Add goes to the list.
 - The list shows only name (a link to the party page), city and owed. Owed is the customer's dues (red when the oldest unpaid bill is over 60 days old, customers only), "Advance ₹X" for a surplus, "We owe ₹X" for a supplier, and a dash when nothing is due. It comes from `GET /contacts?withDues=1`.
 

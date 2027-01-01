@@ -60,7 +60,6 @@ export type Contact = {
   stateCode: string;
   gstin: string | null;
   pan: string | null;
-  aadhaarEncrypted: string | null;
   phone: string | null;
   deletedAt: string | null;
   createdAt: string;
@@ -105,7 +104,6 @@ type InvoiceBase = {
   billedToAddress: string | null;
   billedToGstin: string | null;
   billedToPan: string | null;
-  billedToAadhaarEncrypted: string | null;
   billedToPhone: string | null;
   billedToStateCode: string;
   shippedToContactId: string | null;
@@ -113,7 +111,6 @@ type InvoiceBase = {
   shippedToAddress: string | null;
   shippedToGstin: string | null;
   shippedToPan: string | null;
-  shippedToAadhaarEncrypted: string | null;
   shippedToPhone: string | null;
   shippedToStateCode: string | null;
   placeOfSupply: string;
