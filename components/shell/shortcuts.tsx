@@ -24,7 +24,7 @@ function moveRow(step: 1 | -1): boolean {
   const rows = [...document.querySelectorAll<HTMLElement>("tr[data-row]")].filter((r) => r.checkVisibility());
   if (rows.length === 0) return false;
   const now = rows.findIndex((r) => r.contains(document.activeElement));
-  const last = openedRow.get();
+  const last = openedRow.last();
   // Nothing chosen yet: the row opened last, else the first (or, going up, the last).
   const start = last ? rows.findIndex((r) => r.dataset.href === last) : -1;
   const next = now >= 0 ? now + step : start >= 0 ? start : step === 1 ? 0 : rows.length - 1;
@@ -118,13 +118,10 @@ export function Shortcuts() {
         active.blur();
         return true;
       }
-      if (openedRow.get() === window.location.pathname) {
-        confirmLeave(() => router.back());
-        return true;
-      }
       const link = [...document.querySelectorAll<HTMLElement>("a[data-back]")].find((a) => a.checkVisibility());
-      link?.click(); // a guarded link: it asks before throwing away a half-typed form
-      return Boolean(link);
+      if (!link) return openedRow.goBack(router);
+      link.click(); // it knows the list this page was opened from, and asks before throwing away a half-typed form
+      return true;
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented) return;

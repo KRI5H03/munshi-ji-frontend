@@ -36,7 +36,7 @@ async function firmWithBills(page: Page, name: string) {
   const wrong = await sell("2026-04-13", 900);
   await api.post(`/sales/${wrong.id}/cancel`, { reason: "test" });
   await api.post("/payments/receive", { contactId: local.id, date: "2026-05-01", amount: 50_000, kasar: 1_000, mode: "cash" }); // 500.00 in hand
-  return { api, april, purchase, sell };
+  return { api, april, purchase, sell, customer: local };
 }
 
 for (const i of runs) {
@@ -170,7 +170,14 @@ for (const i of runs) {
       await page.goto("/summary/2026-27/2026-09");
       const rows = page.getByRole("table", { name: "Bills" }).locator("tbody tr");
       await expect(rows).toHaveCount(20);
-      await page.getByRole("radio", { name: "Oldest first" }).click();
+      // The moment the switch shows "Oldest first", the page links carry it too.
+      const href = await page.evaluate(async () => {
+        const oldest = [...document.querySelectorAll("[role=radio]")].find((r) => r.textContent === "Oldest first") as HTMLElement;
+        oldest.click();
+        while (oldest.getAttribute("aria-checked") !== "true") await new Promise((r) => requestAnimationFrame(r));
+        return document.querySelector('a[aria-label="Page 2"]')!.getAttribute("href");
+      });
+      expect(href).toContain("sort=oldest");
       await page.getByRole("link", { name: "Page 2" }).click();
       await expect(rows).toHaveCount(3);
       const here = page.url();
@@ -283,6 +290,65 @@ for (const i of runs) {
       await page.getByRole("link", { name: "1/2026-27", exact: true }).click();
       await expect(page.locator(".sheet")).toHaveCount(3);
       expect(await pages()).toBe(3);
+    });
+
+    test("Back leaves a month in one press after paging, and remembers GST to pay", { tag: ["@summary", "@paging"] }, async ({ page }) => {
+      const { sell } = await firmWithBills(page, tag(`SBK${i}`));
+      for (let k = 0; k < 42; k++) await sell("2026-09-05", 100 + k);
+      await page.goto("/summary/2026-27?view=gst");
+      const rows = page.getByRole("table", { name: "Bills" }).locator("tbody tr");
+      const gst = page.getByRole("table", { name: "GST to pay" });
+      const leave = [() => page.getByRole("link", { name: /^Back to the year/ }).click(), () => page.keyboard.press("Escape")];
+      for (const goBack of leave) {
+        await gst.getByText("September 2026").click();
+        await page.getByRole("link", { name: "Page 2" }).click();
+        await expect(page.getByTestId("showing")).toHaveText("Showing 21–40 of 42");
+        await page.getByRole("link", { name: "Page 3" }).click();
+        await expect(rows).toHaveCount(2);
+        await rows.first().focus();
+        await page.keyboard.press("Enter");
+        await expect(page.locator(".sheet").first()).toBeVisible();
+        await page.getByRole("link", { name: "Back to bills" }).click();
+        await expect(rows).toHaveCount(2); // the same page of the month
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        await goBack();
+        await expect(page).toHaveURL(/\/summary\/2026-27\?view=gst$/);
+        await expect(gst).toBeVisible();
+      }
+    });
+
+    test("paper: crores fit in every view, and Summary does not blank another page", { tag: ["@summary"] }, async ({ page }) => {
+      const { customer } = await firmWithBills(page, tag(`SPP${i}`));
+      // Every amount becomes ₹9,99,99,999.99 and more; the layout is what is tested here.
+      await page.route(/\/api\/summary\//, async (route) => {
+        const big = (v: unknown, key = ""): unknown =>
+          Array.isArray(v) ? v.map((x) => big(x)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, big(x, k)])) : typeof v === "number" && !/gstRateBp|^bills$|page|pageSize|total$/.test(key) ? 999_999_99_99 : key === "total" && v ? 11_999_999_99_99 : v;
+        const reply = await route.fetch();
+        const json = (await reply.json()) as { bills?: { total: number } };
+        const out = big(json) as { bills?: object };
+        if (json.bills) out.bills = { ...out.bills, total: json.bills.total };
+        await route.fulfill({ response: reply, json: out });
+      });
+      for (const path of ["/summary", "/summary/2026-27", "/summary/2026-27?view=quarter", "/summary/2026-27?view=year", "/summary/2026-27?view=gst", "/summary/2026-27/2026-04"]) {
+        await page.goto(path);
+        await expect(page.locator(".print-flat table").first()).toBeVisible();
+        await page.emulateMedia({ media: "print" });
+        await page.setViewportSize({ width: 703, height: 1000 }); // A4 less its margins
+        const over = await page.locator(".print-flat").evaluateAll((els) => els.map((e) => e.scrollWidth - e.clientWidth));
+        expect(Math.max(...over), path).toBeLessThanOrEqual(0);
+        await page.emulateMedia({ media: null });
+        await page.setViewportSize({ width: 1280, height: 900 });
+      }
+
+      await page.goto(`/customers/${customer.id}`);
+      const bills = page.getByRole("table", { name: "Sale bills" });
+      await expect(bills).toBeVisible();
+      await page.getByRole("link", { name: "Summary" }).click();
+      await expect(page.getByRole("table", { name: "Financial years" })).toBeVisible();
+      await page.goBack();
+      await expect(bills).toBeVisible();
+      await page.emulateMedia({ media: "print" });
+      await expect(bills).toBeVisible();
     });
   });
 }

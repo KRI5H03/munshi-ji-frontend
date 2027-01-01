@@ -18,9 +18,8 @@ export function BackLink({ href, to }: { href: string; to: string }) {
       data-back
       aria-label={`Back to ${to}`}
       onNavigate={(event) => {
-        if (isBlocked() || openedRow.get() !== window.location.pathname) return;
-        event.preventDefault();
-        router.back();
+        // A plain click only; with unsaved changes the link itself asks first.
+        if (!isBlocked() && openedRow.goBack(router)) event.preventDefault();
       }}
       className="-ml-2 inline-flex h-11 items-center gap-2 rounded-lg px-2 text-lg font-medium text-accent-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
     >
