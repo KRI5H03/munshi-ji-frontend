@@ -125,6 +125,19 @@ firm picker. Store the chosen `id` and send it as `X-Business-Id`.
 Errors: `401 INVALID_CREDENTIALS` "Email or password is wrong." (same for
 unknown email and wrong password, on purpose).
 
+### `POST /api/auth/change-password` — Auth
+| Field | Rule |
+|---|---|
+| `currentPassword` | the password now |
+| `newPassword` | 8–72, the same rule as register |
+
+→ `200 { "token": "jwt" }`. Store this token: every older token of the user
+stops working at once (other devices get `401` and go to login).
+
+Errors: `400 WRONG_PASSWORD` (with the tries left), `429 TOO_MANY_TRIES` (5 wrong
+tries in a row, then a 15-minute wait, even for the right password),
+`400 VALIDATION_FAILED`. Passwords are never logged or returned.
+
 ### `GET /api/auth/me` — Auth
 → `200 { "userId": "uuid" }` · use it on app start to check the token.
 
@@ -365,6 +378,10 @@ Errors:
 
 A failed bill does **not** use up a bill number.
 
+**One form, one bill.** Send `saveKey`, a UUID made once per bill form. The same
+form sent again (a key pressed twice, a reply that got lost) gives back the bill
+already saved, and saves nothing new.
+
 ```ts
 type Invoice = {
   id: string; businessId: string;
@@ -415,6 +432,13 @@ Light rows only, for the bill list:
   ]
 }
 ```
+
+### `GET /api/sales/last-rates?customerId=&itemIds=a,b` — Firm
+What this customer last paid for each item (1 to 50 ids): the newest **active**
+sale bill with the item, by bill date, then by time saved. If the item is on that
+bill twice, the lower line counts. An item never bought is left out.
+→ `200 { "rates": [{ "itemId": "uuid", "rate": 85000, "date": "2026-12-10" }] }`.
+Error: `400 INVALID_ID`.
 
 ### `GET /api/sales/:id` — Firm
 Everything needed to show or print one bill.

@@ -336,5 +336,80 @@ for (const i of runs) {
       await page.waitForTimeout(800);
       await expect(rate(page, 3)).toHaveValue("900");
     });
+
+    test("the whole sale bill without the mouse: new customer, new item, a second bill with the last rate, save and print", { tag: ["@billing", "@keys"] }, async ({ page }) => {
+      const paper = await watchPrint(page);
+      const t = tag(`KEY${i}`);
+      const api = await ownFirm(page, `${t} FIRM`);
+      const [customer, item] = [`${t} DUKAN`, `${t} KURTA`];
+      const key = (k: string) => page.keyboard.press(k);
+      const type = (text: string) => page.keyboard.type(text, { delay: 5 });
+      const itemBox = page.getByRole("combobox", { name: /Add (another )?item/ });
+      // From here on: the keyboard only. Nothing is clicked or filled in by the test.
+      await page.goto("/bills");
+      await expect(page.getByRole("heading", { name: "Bills", exact: true })).toBeVisible();
+      await key("F8");
+      await expect(customerBox(page)).toBeFocused();
+
+      // A customer nobody has billed before.
+      await type(customer);
+      await key("Enter");
+      const addCustomer = page.getByRole("dialog", { name: "Add customer" });
+      await expect(addCustomer.getByLabel("City")).toBeFocused();
+      await type("Agra");
+      for (const next of ["Phone (optional)", "GSTIN (optional)", "State"]) {
+        await key("Enter");
+        await expect(addCustomer.getByLabel(next)).toBeFocused();
+      }
+      await type("09");
+      await expect(addCustomer.getByLabel("State")).toHaveValue("09");
+      await key("Enter"); // PAN
+      await key("Enter"); // the save button
+      await key("Enter");
+
+      // A new item, 50 in stock.
+      await expect(itemBox).toBeFocused();
+      await type(item);
+      await key("Enter");
+      const addItem = page.getByRole("dialog", { name: "Add item" });
+      await expect(addItem.getByLabel("Design no. (optional)")).toBeFocused();
+      await key("Enter");
+      await type("62114290");
+      await key("Enter"); // unit
+      await key("Enter"); // opening stock
+      await type("50");
+      await key("Enter"); // the save button
+      await key("Enter");
+
+      // Never bought: the rate is empty. 10 x 850 = 8,500, + 5% = 8,925.
+      await expect(pieces(page, 1)).toBeFocused();
+      await type("10");
+      await key("Enter");
+      await expect(rate(page, 1)).toBeFocused();
+      await expect(rate(page, 1)).toHaveValue("");
+      await type("850");
+      expect((await saveBill(page, () => key("ControlOrMeta+s"))).grandTotal).toBe(892_500);
+
+      // The next bill, for the same customer: the rate is there already. 4 x 850 = 3,400, + 5% = 3,570.
+      await expect(customerBox(page)).toBeFocused();
+      await type(customer);
+      await key("Enter");
+      await expect(itemBox).toBeFocused();
+      await type(item);
+      await key("Enter");
+      await expect(pieces(page, 1)).toBeFocused();
+      await type("4");
+      await expect(rate(page, 1)).toHaveValue("850");
+      const today = await page.evaluate(() => new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }));
+      await expect(page.getByText(`Last rate, ${today}`)).toBeVisible();
+      const second = await saveBill(page, () => key("ControlOrMeta+p"));
+      expect(second.grandTotal).toBe(357_000);
+      await expect.poll(async () => (await paper.prints()).length).toBe(1);
+      const sheets = (await paper.prints())[0]!.sheets;
+      expect(sheets).toHaveLength(3);
+      for (const text of [second.invoiceNo, customer, item, "3,570.00"]) expect(sheets[0]).toContain(text);
+      await expect(customerBox(page)).toBeFocused();
+      expect(await billCount(api)).toBe(2);
+    });
   });
 }
