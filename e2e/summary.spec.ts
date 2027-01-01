@@ -194,5 +194,29 @@ for (const i of runs) {
       await page.keyboard.press("ArrowDown");
       await expect(rows.nth(1)).toBeFocused();
     });
+
+    test("GST to pay: month by month, from the first bill or from the opening credit", { tag: GST }, async ({ page }) => {
+      const { api } = await firmWithBills(page, tag(`SGP${i}`));
+      await page.goto("/summary/2026-27?view=gst");
+      const month = (m: string) => page.locator(`tbody[data-month="${m}"] tr`);
+      await expect(page.getByText("Estimate. Your CA confirms the final amount.")).toBeVisible();
+      await expect(page.getByText("Starts in March 2026, the month of your first bill, with no credit.")).toBeVisible();
+      // April: C50 S50 I50 collected, C10 S10 from purchases -> cash C40 S40 I50
+      await expect(month("2026-04").nth(0).locator("td")).toHaveText(["April 2026", "150.00", "0.00", "20.00", "20.00", "130.00", "0.00"]);
+      await expect(month("2026-04").nth(1).locator("td")).toHaveText(["CGST", "50.00", "0.00", "10.00", "10.00", "40.00", "0.00"]);
+      await expect(month("2026-04").nth(3).locator("td")).toHaveText(["IGST", "50.00", "0.00", "0.00", "0.00", "50.00", "0.00"]);
+
+      // IGST 100 in hand: 50 pays IGST; 25 and 25 go to CGST and SGST -> cash C15 S15.
+      await api.put("/businesses/gst-opening", { month: "2026-04", cgst: 0, sgst: 0, igst: 10_000 });
+      await page.reload();
+      await expect(page.getByText(/^Starts in April 2026 with your opening credit: CGST ₹0.00, SGST ₹0.00, IGST ₹100.00/)).toBeVisible();
+      await expect(month("2026-04").nth(0).locator("td")).toHaveText(["April 2026", "150.00", "100.00", "20.00", "120.00", "30.00", "0.00"]);
+      await expect(month("2026-04").nth(3).locator("td")).toHaveText(["IGST", "50.00", "100.00", "0.00", "50.00", "0.00", "0.00"]);
+      // Collected 690, credit from purchases 20, used 120, cash 570 (30 in April, 540 in August).
+      await expect(page.getByTestId("gst-total").locator("td")).toHaveText(["Total", "690.00", "", "20.00", "120.00", "570.00", ""]);
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+      await page.waitForURL("**/summary/2026-27/2026-04");
+    });
   });
 }

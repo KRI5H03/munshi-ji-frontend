@@ -1,6 +1,6 @@
 // Names and pure helpers of the Summary pages.
 import { formatMonth } from "@/lib/money";
-import type { Figures, Gst } from "@/lib/api/summary";
+import type { Figures, Gst, GstRow } from "@/lib/api/summary";
 
 export type SummaryView = "month" | "quarter" | "year" | "gst";
 export const VIEWS: { value: SummaryView; label: string }[] = [
@@ -62,3 +62,14 @@ export function shortRupees(paise: number): string {
   if (r >= 1_00_000) return `₹${trim(r / 1_00_000)} L`;
   return `₹${r.toLocaleString("en-IN")}`;
 }
+
+/** The columns of "GST to pay", on screen, on paper and in Excel. `adds`: a total over the months makes sense. */
+export const GST_COLUMNS: { key: Exclude<keyof GstRow, "month">; label: string; adds: boolean }[] = [
+  { key: "collected", label: "Collected", adds: true },
+  { key: "carriedIn", label: "Credit carried in", adds: false },
+  { key: "purchase", label: "Credit on purchases", adds: true },
+  { key: "used", label: "Credit used", adds: true },
+  { key: "cash", label: "To pay in cash", adds: true },
+  { key: "carried", label: "Credit carried forward", adds: false },
+];
+export const GST_NOTE = "Estimate. Your CA confirms the final amount.";

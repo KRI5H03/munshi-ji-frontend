@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { SalesPurchasesChart } from "@/components/summary/bar-chart";
 import { OwnerOnly, PrintButton, SummaryPlaceholder, SummaryPrintHeader, tdNum, th, thNum } from "@/components/summary/common";
+import { GstToPay } from "@/components/summary/gst-to-pay";
 import { BackLink } from "@/components/shell/back-link";
 import { GuardedLink } from "@/components/shell/navigation-guard";
 import { Card, PageHeader, tableCls } from "@/components/ui/kit";
@@ -99,7 +100,7 @@ function Year({ firmId, fy }: { firmId: string; fy: string }) {
     );
   }
   if (!q.data) return <SummaryPlaceholder />;
-  const note = "Amounts in ₹. Sales and purchases include GST. Received and paid leave out kasar.";
+  const note = view === "gst" ? "Amounts in ₹. GST on sales, less the credit from purchases." : "Amounts in ₹. Sales and purchases include GST. Received and paid leave out kasar.";
   return (
     <>
       <div className="no-print">
@@ -109,8 +110,8 @@ function Year({ firmId, fy }: { firmId: string; fy: string }) {
         </div>
       </div>
       <div className="print-area">
-        <SummaryPrintHeader firmId={firmId} title={`Summary ${fy}, by ${{ month: "month", quarter: "quarter", year: "full year", gst: "GST" }[view]}`} note={note} />
-        {view !== "gst" && <FiguresTable data={q.data} view={view} />}
+        <SummaryPrintHeader firmId={firmId} title={`Summary ${fy}${{ month: ", by month", quarter: ", by quarter", year: "", gst: ", GST to pay" }[view]}`} note={note} />
+        {view === "gst" ? <GstToPay data={q.data} /> : <FiguresTable data={q.data} view={view} />}
       </div>
     </>
   );
