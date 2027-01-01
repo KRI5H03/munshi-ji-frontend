@@ -181,7 +181,7 @@ function NewPurchaseForm({ firmId, onFinished }: { firmId: string; onFinished: (
     <form
       ref={formRef}
       noValidate
-      onKeyDown={moveToNextField}
+      onKeyDown={(event) => moveToNextField(event)}
       onSubmit={form.handleSubmit(
         (v) => {
           setServerError(null);

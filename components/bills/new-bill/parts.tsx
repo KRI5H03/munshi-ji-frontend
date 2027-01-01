@@ -104,8 +104,11 @@ export function newLineKey() {
     : `${Date.now()}-${Math.random()}`;
 }
 
-/** Enter moves to the next field instead of submitting, like Busy and Tally. */
-export function moveToNextField(event: React.KeyboardEvent<HTMLFormElement>) {
+/**
+ * Enter moves to the next field instead of submitting, like Busy and Tally. After the last field it
+ * goes to the save button, or with `stopAtButton` stays where it is, so that Enter alone never saves.
+ */
+export function moveToNextField(event: React.KeyboardEvent<HTMLFormElement>, { stopAtButton = false } = {}) {
   if (event.key !== "Enter" || event.defaultPrevented || event.nativeEvent.isComposing) return;
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
   const target = event.target;
@@ -113,24 +116,39 @@ export function moveToNextField(event: React.KeyboardEvent<HTMLFormElement>) {
   event.preventDefault();
   const fields = [
     ...event.currentTarget.querySelectorAll<HTMLElement>(
-      "input:not([type=hidden]):not([disabled]):not([readonly]), select:not([disabled]), button[type=submit]",
+      `input:not([type=hidden]):not([disabled]):not([readonly]), select:not([disabled])${stopAtButton ? "" : ", button[type=submit]"}`,
     ),
   ].filter((el) => el.checkVisibility());
   fields[fields.indexOf(target) + 1]?.focus();
 }
 
-/** Ctrl+S (Cmd+S on a Mac) submits the form. */
-export function useSaveShortcut(formRef: React.RefObject<HTMLFormElement | null>) {
+/** The key itself, also on a Hindi keyboard, where Ctrl+S arrives as another letter. */
+const latinKey = (e: KeyboardEvent) => (/^[a-z]$/i.test(e.key) ? e.key : e.code.replace(/^Key/, "")).toLowerCase();
+
+/**
+ * Ctrl+S (Cmd+S on a Mac) presses the form's save button. With `print`, Ctrl+P presses "Save and print",
+ * and the browser's own print of the page never opens. While a popup is open, Ctrl+S saves the popup.
+ */
+export function useSaveShortcut(formRef: React.RefObject<HTMLFormElement | null>, { print = false } = {}) {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "s") {
-        event.preventDefault();
-        formRef.current?.requestSubmit();
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const key = latinKey(event);
+      if (key !== "s" && !(print && key === "p")) return;
+      event.preventDefault();
+      if (event.repeat) return; // a key held down is one press
+      const dialog = document.querySelector("dialog[open]");
+      if (dialog) {
+        if (key === "s") dialog.querySelector("form")?.requestSubmit();
+        return;
       }
+      const form = formRef.current;
+      const button = form?.querySelector<HTMLButtonElement>(`button[type=submit][value=${key === "p" ? "print" : "save"}]`);
+      if (button && !button.disabled) form?.requestSubmit(button);
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [formRef]);
+  }, [formRef, print]);
 }
 
 /** The items card: one row per line (pieces, rate, amount, GST rate) and an item search to add another. */

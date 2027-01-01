@@ -10,6 +10,7 @@ export const SHORTCUTS: { keys: string; does: string }[] = [
   { keys: "Esc", does: "Leave the row, close a box, or go back" },
   { keys: "Alt + N", does: "New sale bill, even while typing" },
   { keys: "Ctrl + S", does: "Save the bill or purchase you are entering" },
+  { keys: "Ctrl + P", does: "On a new sale bill: save and print" },
   { keys: "?", does: "Show these keys" },
 ];
 

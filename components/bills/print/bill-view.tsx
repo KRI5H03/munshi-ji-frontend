@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, Printer } from "lucide-react";
 import { CancelBillButton } from "@/components/bills/print/cancel-bill";
-import { PrintSheet } from "@/components/bills/print/print-sheet";
+import { BillSheets } from "@/components/bills/print/bill-sheets";
 import { PartyLink } from "@/components/customers/party-link";
 import { Card, btnOutline, btnPrimary } from "@/components/ui/kit";
 import { ListError } from "@/components/ui/list-states";
@@ -15,7 +15,7 @@ import { getProfile } from "@/lib/api/business";
 import { isApiError } from "@/lib/api/client";
 import { getSale } from "@/lib/api/sales";
 import { formatDate, formatRupees } from "@/lib/money";
-import { COPIES } from "@/lib/print";
+import { COPIES, printTitle } from "@/lib/print";
 import { keys } from "@/lib/query";
 import { currentBusiness, useSession } from "@/lib/session";
 
@@ -50,7 +50,7 @@ function BillViewLoaded({ firmId, id }: { firmId: string; id: string }) {
   useEffect(() => {
     if (!invoiceNo) return;
     const before = document.title;
-    document.title = `Bill ${invoiceNo.replace("/", "-")} — Munshi Ji`;
+    document.title = printTitle(invoiceNo);
     return () => {
       document.title = before;
     };
@@ -120,11 +120,7 @@ function BillViewLoaded({ firmId, id }: { firmId: string; id: string }) {
       <p className="no-print mb-3 text-muted-foreground">
         Prints on A4 as {COPIES.length} pages: {COPIES.join(", ")}.
       </p>
-      <div className="sheets">
-        {COPIES.map((copy) => (
-          <PrintSheet key={copy} firm={firm.data} sale={sale.data} copy={copy} />
-        ))}
-      </div>
+      <BillSheets firm={firm.data} sale={sale.data} />
     </>
   );
 }

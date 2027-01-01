@@ -24,7 +24,7 @@ import { getProfile } from "@/lib/api/business";
 import { errorMessage, isApiError } from "@/lib/api/client";
 import { canBeBilled, listContacts } from "@/lib/api/contacts";
 import { applyFieldErrors } from "@/lib/api/form-errors";
-import { createSale } from "@/lib/api/sales";
+import { createSale, type CreateSaleBody } from "@/lib/api/sales";
 import { livePreview } from "@/lib/bill/live-preview";
 import { formatRupees } from "@/lib/money";
 import { keys } from "@/lib/query";
@@ -40,6 +40,8 @@ import {
 import type { Contact, Invoice, Item } from "@/lib/types";
 import { newUuid } from "@/lib/uuid";
 
+export const CUSTOMER_SEARCH_ID = "customer-search";
+
 export function NewBillForm({
   firmId,
   startDate,
@@ -54,7 +56,7 @@ export function NewBillForm({
   /** Told when something is typed (true), and when it is thrown away (false). */
   onDirty: (dirty: boolean) => void;
   /** The bill is saved: the parent puts a blank form here. */
-  onSaved: (invoice: Invoice) => void;
+  onSaved: (invoice: Invoice, print: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const formRef = useRef<HTMLFormElement>(null);
@@ -112,19 +114,19 @@ export function NewBillForm({
     if (shippingError && shippingRef.current) shippingRef.current.open = true;
   }, [shippingError]);
 
-  // Ctrl+S (Cmd+S on a Mac) saves the bill.
-  useSaveShortcut(formRef);
+  // Ctrl+S saves the bill, Ctrl+P saves and prints it (Cmd on a Mac).
+  useSaveShortcut(formRef, { print: true });
 
   const save = useMutation({
-    mutationFn: createSale,
-    onSuccess: (invoice) => {
+    mutationFn: ({ body }: { body: CreateSaleBody; print: boolean }) => createSale(body),
+    onSuccess: (invoice, { print }) => {
       // The list and today's totals change, and so does the stock of every item sold.
       void queryClient.invalidateQueries({ queryKey: keys.sales(firmId) });
       void queryClient.invalidateQueries({ queryKey: keys.items(firmId) });
       void queryClient.invalidateQueries({ queryKey: keys.accounts(firmId) });
       void queryClient.invalidateQueries({ queryKey: keys.contacts(firmId) });
       toast.success(`Bill ${invoice.invoiceNo} saved, ${formatRupees(invoice.grandTotal)}`);
-      onSaved(invoice);
+      onSaved(invoice, print);
     },
     onError: (error) => {
       saving.current = false;
@@ -165,6 +167,7 @@ export function NewBillForm({
 
   function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    const print = (event.nativeEvent.submitter as HTMLButtonElement | null)?.value === "print";
     // One press too many after a save: nothing is typed yet, so there is nothing to complain about.
     if (afterSave && !isDirty) {
       customerSearchRef.current?.focus();
@@ -175,7 +178,7 @@ export function NewBillForm({
         if (saving.current) return;
         saving.current = true;
         setServerError(null);
-        save.mutate({ ...toCreateSaleBody(v), saveKey });
+        save.mutate({ body: { ...toCreateSaleBody(v), saveKey }, print });
       },
       () => setServerError(null),
     )(event);
@@ -185,7 +188,7 @@ export function NewBillForm({
     <form
       ref={formRef}
       noValidate
-      onKeyDown={moveToNextField}
+      onKeyDown={(event) => moveToNextField(event, { stopAtButton: true })}
       onSubmit={submit}
       className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]"
     >
@@ -208,6 +211,7 @@ export function NewBillForm({
               </>
             ) : (
               <SearchSelect<Contact>
+                id={CUSTOMER_SEARCH_ID}
                 label="Customer"
                 placeholder="Search customer name or city"
                 inputRef={customerSearchRef}
@@ -327,6 +331,7 @@ export function NewBillForm({
         incompleteLines={lines.fields.length - completeLines}
         saving={save.isPending}
         shortcut={isMac ? "⌘S" : "Ctrl+S"}
+        printShortcut={isMac ? "⌘P" : "Ctrl+P"}
         error={
           serverError && (
             <p

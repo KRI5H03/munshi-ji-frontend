@@ -7,13 +7,14 @@ export const metadata = { title: "New bill — Munshi Ji" };
 // After saving, the next blank bill opens here.
 export default function NewBillPage() {
   return (
-    <>
-      <PageHeader
-        title="New bill"
-        sub="The bill number is given when you save"
-        back={<BackLink href="/bills" to="bills" />}
-      />
-      <NewBill />
-    </>
+    <NewBill
+      header={
+        <PageHeader
+          title="New bill"
+          sub="The bill number is given when you save"
+          back={<BackLink href="/bills" to="bills" />}
+        />
+      }
+    />
   );
 }

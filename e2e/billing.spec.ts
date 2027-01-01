@@ -25,6 +25,26 @@ async function fill(page: Page, customer: string, item: string) {
   await rate(page, 1).fill("1000");
 }
 
+/** Replaces the print window. Notes what would go to paper each time; `fail` makes it throw. */
+async function watchPrint(page: Page, fail = false) {
+  await page.addInitScript((broken) => {
+    const w = window as unknown as { prints: { title: string; sheets: string[] }[]; leaked: number };
+    w.prints = [];
+    w.leaked = 0;
+    window.print = () => {
+      w.prints.push({ title: document.title, sheets: [...document.querySelectorAll<HTMLElement>(".sheet")].map((s) => s.textContent ?? "") });
+      if (broken) throw new Error("no printer");
+      window.dispatchEvent(new Event("afterprint"));
+    };
+    // Ctrl+P that nobody stopped would open the browser's own print of the form.
+    document.addEventListener("DOMContentLoaded", () => setTimeout(() => window.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "p") setTimeout(() => (w.leaked += e.defaultPrevented ? 0 : 1));
+    })));
+  }, fail);
+  const read = <T,>(key: string) => page.evaluate((k) => (window as unknown as Record<string, T>)[k]!, key);
+  return { prints: () => read<{ title: string; sheets: string[] }[]>("prints"), leaked: () => read<number>("leaked") };
+}
+
 for (const i of runs) {
   test.describe(`fast billing #${i + 1}`, () => {
     test("after saving: a blank bill, same date, cursor in Customer, and the last bill on top", { tag: ["@billing", "@sales"] }, async ({ page }) => {
@@ -85,6 +105,73 @@ for (const i of runs) {
       await expect(pieces(page, 1)).toHaveValue("2");
       await saveBill(page, () => page.keyboard.press("ControlOrMeta+s"));
       expect(await billCount(api)).toBe(2);
+    });
+
+    test("Ctrl+P saves and prints the bill page's print; pressed twice it is one bill, one print", { tag: ["@billing", "@sales"] }, async ({ page }) => {
+      const paper = await watchPrint(page);
+      const { api, customer, item } = await firm(page, `PRT${i}`);
+      await page.goto("/bills/new");
+      // Nothing typed yet: no browser print, no bill.
+      await expect(customerBox(page)).toBeFocused();
+      await page.keyboard.press("ControlOrMeta+p");
+      await expect(page.getByText("Choose a customer")).toBeVisible();
+      expect([await paper.leaked(), (await paper.prints()).length]).toEqual([0, 0]);
+
+      await fill(page, customer.name, item.designNo);
+      await expect(page.getByRole("button", { name: /^Save bill (Ctrl\+|⌘)S$/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Save and print (Ctrl\+|⌘)P$/ })).toBeVisible();
+      const bill = await saveBill(page, async () => {
+        await page.keyboard.press("ControlOrMeta+p");
+        await page.keyboard.press("ControlOrMeta+p");
+      });
+      await expect.poll(async () => (await paper.prints()).length).toBe(1);
+      await expect(customerBox(page)).toBeFocused();
+      await expect(customerBox(page)).toHaveValue("");
+      const [print] = await paper.prints();
+      expect(print!.title).toContain(bill.invoiceNo.replace("/", "-"));
+      expect([await billCount(api), await paper.leaked()]).toEqual([1, 0]);
+
+      // On paper: three sheets and nothing of the form. The same sheets as the bill page.
+      await page.emulateMedia({ media: "print" });
+      await expect(page.locator(".sheet").first()).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Save bill/ })).toBeHidden();
+      await expect(page.getByRole("heading", { name: "New bill" })).toBeHidden();
+      const pages = (await page.pdf({ preferCSSPageSize: true })).toString("latin1").match(/\/Type\s*\/Page\b/g)!.length;
+      expect(pages).toBe(3);
+      await page.emulateMedia({ media: "screen" });
+      await page.goto(`/bills/${bill.id}`);
+      await expect(page.locator(".sheet")).toHaveCount(3);
+      expect(await page.locator(".sheet").allTextContents()).toEqual(print!.sheets);
+    });
+
+    test("a print that fails: the bill stays saved, and is not saved again", { tag: ["@billing", "@sales"] }, async ({ page }) => {
+      await watchPrint(page, true);
+      const { api, customer, item } = await firm(page, `NOP${i}`);
+      await page.goto("/bills/new");
+      await fill(page, customer.name, item.designNo);
+      const bill = await saveBill(page, () => page.keyboard.press("ControlOrMeta+p"));
+      await expect(page.getByText(`Bill ${bill.invoiceNo} is saved, but it could not be printed.`, { exact: false })).toBeVisible();
+      await page.keyboard.press("ControlOrMeta+p");
+      await page.keyboard.press("ControlOrMeta+s");
+      await expect(customerBox(page)).toBeFocused();
+      expect(await billCount(api)).toBe(1);
+    });
+
+    test("Enter walks through the boxes and never saves; ? shows Ctrl+P", { tag: ["@billing", "@keys"] }, async ({ page }) => {
+      const { api, customer, item } = await firm(page, `ENT${i}`);
+      await page.goto("/bills/new");
+      await fill(page, customer.name, item.designNo);
+      await pieces(page, 1).focus();
+      for (const next of [rate(page, 1), page.getByRole("combobox", { name: "Add another item" }), page.getByLabel("Discount 1 (%)"), page.getByLabel("Discount 2 (%)")]) {
+        await page.keyboard.press("Enter");
+        await expect(next).toBeFocused();
+      }
+      for (let k = 0; k < 5; k++) await page.keyboard.press("Enter");
+      await expect(page.getByLabel("Discount 2 (%)")).toBeFocused();
+      expect(await billCount(api)).toBe(0);
+      await page.getByLabel("Discount 2 (%)").blur();
+      await page.keyboard.press("?");
+      await expect(page.getByRole("dialog", { name: "Keys" })).toContainText("Ctrl + P");
     });
   });
 }
