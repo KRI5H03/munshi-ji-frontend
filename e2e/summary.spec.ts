@@ -78,6 +78,7 @@ for (const i of runs) {
       await page.keyboard.press("ArrowDown");
       await page.keyboard.press("Enter");
       await page.waitForURL("**/summary/2026-27");
+      await expect(page.getByRole("table", { name: "Month totals" })).toBeVisible();
       await page.keyboard.press("Escape");
       await page.waitForURL("**/summary");
       await expect(table).toBeVisible();
@@ -97,6 +98,37 @@ for (const i of runs) {
       await page.goto("/settings");
       await expect(page.getByRole("heading", { name: "Banks" })).toBeVisible();
       await expect(page.getByText("Opening GST credit")).toHaveCount(0);
+    });
+
+    test("a year: by month, quarter and full year, with a chart, and no profit anywhere", { tag: ["@summary"] }, async ({ page }) => {
+      await firmWithBills(page, tag(`SMO${i}`));
+      await page.goto("/summary/2026-27");
+      const months = page.getByRole("table", { name: "Month totals" });
+      await expect(months.getByRole("columnheader")).toHaveText(["Month", "Sales", "Purchases", "Received", "Paid", "GST collected", "GST paid"]);
+      await expect(months.locator("tbody tr")).toHaveCount(12);
+      await expect(months.locator("tbody tr").first().locator("td")).toHaveText(["April 2026", "3,150.00", "420.00", "0.00", "420.00", "150.00", "20.00"]);
+      await expect(months.locator("tbody tr").nth(1).locator("td")).toHaveText(["May 2026", "0.00", "0.00", "500.00", "0.00", "0.00", "0.00"]); // no kasar
+      await expect(months.locator("tbody tr").last()).toContainText("March 2027");
+      const total = ["Total", "6,690.00", "420.00", "500.00", "420.00", "690.00", "20.00"];
+      await expect(page.getByTestId("total-row").locator("td")).toHaveText(total);
+
+      // The chart: 12 pairs; April's sales bar is about 7.5 times its purchases bar (3,150 to 420).
+      await expect(page.locator("[data-bar]")).toHaveCount(12);
+      const height = async (key: string) => (await page.locator(`[data-bar=Apr] [data-series=${key}]`).boundingBox())!.height;
+      const ratio = (await height("sales")) / (await height("purchases"));
+      expect(Math.abs(ratio - 7.5)).toBeLessThan(0.3);
+      await page.locator("[data-bar=Apr]").hover();
+      await expect(page.locator("[data-bar=Apr]").getByText("Sales ₹3,150.00")).toBeVisible();
+
+      await page.getByRole("radio", { name: "Quarter" }).click();
+      const quarters = page.getByRole("table", { name: "Quarter totals" });
+      await expect(quarters.locator("tbody tr td:nth-child(2)")).toHaveText(["3,150.00", "3,540.00", "0.00", "0.00"]);
+      await expect(page.getByTestId("total-row").locator("td")).toHaveText(total);
+      await page.reload(); // the view is in the address
+      await expect(quarters).toBeVisible();
+      await page.getByRole("radio", { name: "Full year" }).click();
+      await expect(page.getByRole("table", { name: "Year totals" }).locator("tbody tr td")).toHaveText(["Full year 2026-27", ...total.slice(1)]);
+      await expect(page.locator("main")).not.toContainText(/profit/i);
     });
   });
 }
