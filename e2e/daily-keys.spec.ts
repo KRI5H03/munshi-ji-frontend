@@ -124,7 +124,7 @@ for (const i of runs) {
       await page.setViewportSize({ width: 1920, height: 950 }); // Chrome on a 1080p screen
       await page.goto("/customers");
       const rows = page.locator("tr[data-row]");
-      await expect(rows).toHaveCount(25);
+      await expect(rows).toHaveCount(20); // one page
       const bottoms = await rows.evaluateAll((all) => all.map((r) => r.getBoundingClientRect().bottom));
       expect(bottoms.filter((b) => b <= 950).length).toBeGreaterThanOrEqual(20);
     });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageFromUrl, pageNumbers, showingText } from "@/lib/paging";
+import { PAGE_SIZE, pageFromUrl, pageNumbers, showingText } from "@/lib/paging";
 
 describe("pageNumbers", () => {
   it("shows every page when there are 7 or fewer", () => {
@@ -17,14 +17,14 @@ describe("pageNumbers", () => {
 });
 
 describe("showingText", () => {
-  it("page 2 of 50 out of 5,653", () => {
-    expect(showingText({ page: 2, pageSize: 50, total: 5653 })).toBe("Showing 51–100 of 5,653");
+  it("page 2 of 20 out of 5,653", () => {
+    expect(showingText({ page: 2, pageSize: PAGE_SIZE, total: 5653 })).toBe("Showing 21–40 of 5,653");
   });
   it("last page stops at the total", () => {
-    expect(showingText({ page: 114, pageSize: 50, total: 5653 })).toBe("Showing 5,651–5,653 of 5,653");
+    expect(showingText({ page: 283, pageSize: PAGE_SIZE, total: 5653 })).toBe("Showing 5,641–5,653 of 5,653");
   });
   it("uses Indian grouping for lakhs", () => {
-    expect(showingText({ page: 1, pageSize: 50, total: 125000 })).toBe("Showing 1–50 of 1,25,000");
+    expect(showingText({ page: 1, pageSize: PAGE_SIZE, total: 125000 })).toBe("Showing 1–20 of 1,25,000");
   });
 });
 

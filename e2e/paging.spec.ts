@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { Api, fakeGstin, makeContact, makeItem, ownFirm, tag, type Contact } from "./api";
 import { runs } from "./repeat";
@@ -16,7 +17,7 @@ async function sale(api: Api, c: Contact, itemId: string, date: string, qty = 1)
 
 for (const i of pagingRuns) {
   test.describe(`paging #${i + 1}`, () => {
-    test("bills: pages of 50 with the total; Back from a bill returns to the same page; search finds an old bill", { tag: ["@paging", "@sales"] }, async ({ page }) => {
+    test("bills: pages of 20 with the total; Back from a bill returns to the same page; search finds an old bill", { tag: ["@paging", "@sales"] }, async ({ page }) => {
       const t = tag(`PG${i}`);
       // Its own firm: other tests add bills while this one counts them.
       const api = await ownFirm(page, `${t} FIRM`);
@@ -25,16 +26,16 @@ for (const i of pagingRuns) {
       // An old bill (far from page 1), and enough bills that the firm has at least 2 pages.
       const old = await sale(api, cust, item.id, "2026-04-0" + (1 + i));
       const have = (await api.get<Paged>("/sales?pageSize=1")).total;
-      for (let k = have; k < 101; k++) await sale(api, cust, item.id, "2026-12-01");
+      for (let k = have; k < 41; k++) await sale(api, cust, item.id, "2026-12-01");
 
       await page.goto("/bills");
       const total = (await api.get<Paged>("/sales?pageSize=1")).total;
-      await expect(showing(page)).toHaveText(`Showing 1–50 of ${n(total)}`);
+      await expect(showing(page)).toHaveText(`Showing 1–20 of ${n(total)}`);
       await expect(page.getByText(/Showing the latest/)).toHaveCount(0);
       const pager = page.getByRole("navigation", { name: "Bills pages" });
       await pager.getByRole("link", { name: "Next" }).click();
       await expect(page).toHaveURL(/[?&]page=2/);
-      await expect(showing(page)).toHaveText(`Showing 51–100 of ${n(total)}`);
+      await expect(showing(page)).toHaveText(`Showing 21–40 of ${n(total)}`);
       await expect(pager.locator('[aria-current="page"]')).toHaveText("2");
       const firstRow = page.locator("table tbody tr").first();
       const firstNo = (await firstRow.locator("td").first().textContent())!;
@@ -44,7 +45,7 @@ for (const i of pagingRuns) {
       await expect(page).toHaveURL(/\/bills\/[0-9a-f-]{36}$/);
       await page.goBack();
       await expect(page).toHaveURL(/[?&]page=2/);
-      await expect(showing(page)).toHaveText(`Showing 51–100 of ${n(total)}`);
+      await expect(showing(page)).toHaveText(`Showing 21–40 of ${n(total)}`);
       await expect(page.locator("table tbody tr").first().locator("td").first()).toHaveText(firstNo);
 
       // Oldest first: the URL keeps it, page 1 again.
@@ -79,10 +80,10 @@ for (const i of pagingRuns) {
 
       await page.goto("/customers");
       await page.getByLabel("Search customers and suppliers").fill(t);
-      await expect(showing(page)).toHaveText("Showing 1–50 of 53");
-      await page.getByRole("navigation", { name: "Customers pages" }).getByRole("link", { name: "Page 2" }).click();
-      await expect(showing(page)).toHaveText("Showing 51–53 of 53");
-      await expect(page.locator("table tbody tr")).toHaveCount(3);
+      await expect(showing(page)).toHaveText("Showing 1–20 of 53");
+      await page.getByRole("navigation", { name: "Customers pages" }).getByRole("link", { name: "Page 3" }).click();
+      await expect(showing(page)).toHaveText("Showing 41–53 of 53");
+      await expect(page.locator("table tbody tr")).toHaveCount(13);
       // Suppliers: 14 of the 53 (k = 0, 4, … 52), back to page 1; the filter is in the URL.
       await page.getByRole("radiogroup", { name: "Show" }).getByRole("radio", { name: "Suppliers" }).click();
       await expect(page).toHaveURL(/type=suppliers/);
@@ -94,9 +95,9 @@ for (const i of pagingRuns) {
       await expect(page.getByLabel("Search customers and suppliers")).toHaveValue(t);
       await expect(showing(page)).toHaveText("Showing 1–14 of 14");
 
-      await page.goto(`/items?q=${encodeURIComponent(t)}&page=2`);
+      await page.goto(`/items?q=${encodeURIComponent(t)}&page=3`);
       await expect(page.getByLabel("Search items")).toHaveValue(t);
-      await expect(showing(page)).toHaveText("Showing 51–52 of 52");
+      await expect(showing(page)).toHaveText("Showing 41–52 of 52");
       await expect(page.getByText(/Showing the first/)).toHaveCount(0);
     });
 
@@ -137,18 +138,18 @@ for (const i of pagingRuns) {
       await expect(page.getByRole("button", { name: "Receive payment" })).toBeVisible();
       await expect(page.getByRole("tab")).toHaveText(["Sales bills", "Purchases", "Statement"]);
 
-      // Sales bills: 53 over two pages.
+      // Sales bills: 53 over three pages.
       await expect(page.getByRole("tab", { name: "Sales bills" })).toHaveAttribute("aria-selected", "true");
-      await expect(showing(page)).toHaveText("Showing 1–50 of 53");
-      await page.getByRole("navigation", { name: "Sales bills pages" }).getByRole("link", { name: "Next" }).click();
-      await expect(showing(page)).toHaveText("Showing 51–53 of 53");
-      await expect(page.locator("tr[data-bill-no]")).toHaveCount(3);
+      await expect(showing(page)).toHaveText("Showing 1–20 of 53");
+      await page.getByRole("navigation", { name: "Sales bills pages" }).getByRole("link", { name: "Page 3" }).click();
+      await expect(showing(page)).toHaveText("Showing 41–53 of 53");
+      await expect(page.locator("tr[data-bill-no]")).toHaveCount(13);
       // Oldest first on page 1 starts with an October bill.
       await page.getByRole("radio", { name: "Oldest first" }).click();
       await expect(page).toHaveURL(/sort=oldest/);
       await expect(page.locator("tr[data-bill-no]").first()).toContainText("Oct 2026");
       await page.getByRole("navigation", { name: "Sales bills pages" }).getByRole("link", { name: "Page 2" }).click();
-      await expect(showing(page)).toHaveText("Showing 51–53 of 53");
+      await expect(showing(page)).toHaveText("Showing 21–40 of 53");
 
       // Open a bill from page 2, Back: same tab, page and order.
       await page.locator("tr[data-bill-no] a").first().click();
@@ -156,7 +157,7 @@ for (const i of pagingRuns) {
       await page.goBack();
       await expect(page).toHaveURL(/page=2/);
       await expect(page).toHaveURL(/sort=oldest/);
-      await expect(showing(page)).toHaveText("Showing 51–53 of 53");
+      await expect(showing(page)).toHaveText("Showing 21–40 of 53");
 
       // Purchases tab: Mark as paid on each unpaid row.
       await page.getByRole("tab", { name: "Purchases" }).click();
@@ -167,7 +168,17 @@ for (const i of pagingRuns) {
       // Statement: two ledgers, one at a time.
       await page.getByRole("tab", { name: "Statement" }).click();
       await expect(page).toHaveURL(/tab=statement/);
-      await expect(showing(page)).toHaveText("Showing 1–50 of 53");
+      await expect(showing(page)).toHaveText("Showing 1–20 of 53");
+      // Print and Excel hold every line, not the 20 on screen.
+      await page.evaluate(() => {
+        window.print = () => document.body.setAttribute("data-printed", String(document.querySelectorAll(".print-area tbody tr").length));
+      });
+      await page.getByRole("button", { name: "Print", exact: true }).click();
+      await expect(page.locator("body[data-printed]")).toHaveCount(1);
+      expect(Number(await page.locator("body").getAttribute("data-printed"))).toBeGreaterThanOrEqual(53);
+      const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Excel" }).click()]);
+      const xml = execFileSync("unzip", ["-p", await file.path(), "xl/worksheets/sheet1.xml"]).toString();
+      expect(xml.match(/<row /g)!.length).toBeGreaterThanOrEqual(53);
       await page.getByRole("radio", { name: "As supplier" }).click();
       await expect(showing(page)).toHaveText("Showing 1–2 of 2");
       await expect(page.getByTestId("supplier-closing")).toContainText("Cr");

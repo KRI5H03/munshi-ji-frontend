@@ -1,6 +1,10 @@
 /** Paging shared by every list. The server sends one page plus the total over all rows. */
 
-export const PAGE_SIZE = 50;
+/** Rows on one page of every list. */
+export const PAGE_SIZE = 20;
+
+/** How many matches a search box (customer, item) offers. Not a page: there is no Next there. */
+export const PICKER_SIZE = 50;
 
 export type Paged = { page: number; pageSize: number; total: number };
 
@@ -38,7 +42,7 @@ export function pageNumbers(page: number, pages: number): (number | null)[] {
   return out;
 }
 
-/** "Showing 51–100 of 5,653". */
+/** "Showing 21–40 of 5,653". */
 export function showingText({ page, pageSize, total }: Paged): string {
   if (total === 0) return "Nothing to show";
   const from = (page - 1) * pageSize + 1;

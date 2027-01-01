@@ -1,10 +1,10 @@
 import { api } from "@/lib/api/client";
 import type { Item } from "@/lib/types";
-import { PAGE_SIZE, type PageOf, type Paged } from "@/lib/paging";
+import { PAGE_SIZE, PICKER_SIZE, type PageOf, type Paged } from "@/lib/paging";
 
 /** For the item pickers: the first 50 items A to Z that match `search` (description or design no.). */
 export async function listItems(search: string, signal?: AbortSignal): Promise<Item[]> {
-  const res = await api<{ items: Item[] }>("/items", { query: { q: search || undefined }, signal });
+  const res = await api<{ items: Item[] }>("/items", { query: { q: search || undefined, pageSize: String(PICKER_SIZE) }, signal });
   return res.items;
 }
 

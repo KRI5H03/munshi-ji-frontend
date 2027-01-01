@@ -9,7 +9,7 @@ const cell =
   "inline-flex h-11 min-w-11 items-center justify-center rounded-lg px-3 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
 /**
- * Under every list: "Showing 51–100 of 5,653" and ‹ Prev 1 2 3 … 12 Next ›.
+ * Under every list: "Showing 21–40 of 5,653" and ‹ Prev 1 2 3 … 12 Next ›.
  * Each page is a link (`hrefFor`), so it opens in a new tab and Back works.
  */
 export function Pager({ paged, hrefFor, label }: { paged: Paged; hrefFor: (page: number) => string; label: string }) {
